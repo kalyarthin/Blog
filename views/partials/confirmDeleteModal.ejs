@@ -1,0 +1,174 @@
+<% const tr = typeof t === "function" ? t : (_k, fb) => fb || _k; %>
+<!-- Universal "Are you sure? -> Sure" Confirmation Modal -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 rounded-4 shadow">
+      <div class="modal-header border-0 pb-0">
+        <h2 class="modal-title editorial-serif h5 fw-bold text-dark" id="confirmDeleteLabel" data-default-title="<%= tr('modal.sureTitle', 'Are you sure?') %>">
+          <%= tr("modal.sureTitle", "Are you sure?") %>
+        </h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small text-secondary pt-2" id="confirmDeleteMessage">
+        <%= tr("modal.confirmDefault", "Are you sure you want to continue?") %>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light btn-sm rounded-pill px-3 text-secondary" data-bs-dismiss="modal">
+          <%= tr("post.cancel", "Cancel") %>
+        </button>
+        <button type="button" class="btn btn-brand-rose btn-sm rounded-pill px-3 fw-semibold" id="confirmDeleteSubmitBtn">
+          <%= tr("modal.sureBtn", "Sure") %>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Login Required Modal (guests clicking Follow / Love / Share / Repost / Report) -->
+<div class="modal fade" id="loginRequiredModal" tabindex="-1" aria-labelledby="loginRequiredLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 rounded-4 shadow text-center">
+      <div class="modal-header border-0 pb-0">
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-0 px-4">
+        <span class="login-required-icon mb-2"><i class="bi bi-lock-fill"></i></span>
+        <h2 class="editorial-serif h5 fw-bold text-dark mb-1" id="loginRequiredLabel">
+          <%= tr("auth.loginRequiredTitle", "Log in to continue") %>
+        </h2>
+        <p class="small text-secondary mb-3">
+          <%= tr("auth.loginRequiredBody", "Follow, Love, Save, and Share are available for logged-in members only.") %>
+        </p>
+        <div class="d-grid gap-2 mb-2">
+          <a href="/auth/login" class="btn btn-brand-rose rounded-pill fw-semibold" id="loginRequiredLoginBtn">
+            <%= tr("auth.signInBtn", "Sign In") %>
+          </a>
+          <a href="/auth/register" class="btn btn-light rounded-pill text-secondary">
+            <%= tr("auth.createAccountBtn", "Create Account") %>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Share Modal: shows a preview of the post, then shares it to the selected app -->
+<%
+  const shareApps = [
+    { key: "facebook", name: "Facebook", icon: "bi-facebook", bg: "#1877F2" },
+    { key: "messenger", name: "Messenger", icon: "bi-messenger", bg: "linear-gradient(45deg, #0099FF, #A033FF, #FF5280)" },
+    { key: "instagram", name: "Instagram", icon: "bi-instagram", bg: "linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)" },
+    { key: "tiktok", name: "TikTok", icon: "bi-tiktok", bg: "#111111" },
+    { key: "youtube", name: "YouTube", icon: "bi-youtube", bg: "#FF0000" },
+    { key: "telegram", name: "Telegram", icon: "bi-telegram", bg: "#26A5E4" },
+    { key: "whatsapp", name: "WhatsApp", icon: "bi-whatsapp", bg: "#25D366" },
+    { key: "viber", name: "Viber", icon: "bi-telephone-fill", bg: "#7360F2" },
+    { key: "x", name: "X", icon: "bi-twitter-x", bg: "#14171A" },
+    { key: "linkedin", name: "LinkedIn", icon: "bi-linkedin", bg: "#0A66C2" },
+    { key: "email", name: "Gmail", icon: "bi-envelope-fill", bg: "#EA4335" },
+    { key: "more", name: tr("share.moreApps", "More"), icon: "bi-three-dots", bg: "#6c757d" },
+  ];
+%>
+<div class="modal fade" id="sharePostModal" tabindex="-1" aria-labelledby="sharePostModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 460px;">
+    <div class="modal-content border-0 rounded-4 shadow">
+      <div class="modal-header border-0 pb-1">
+        <button type="button" class="btn btn-sm border-0 p-1 me-1 text-secondary d-none" id="shareBackBtn" aria-label="Back">
+          <i class="bi bi-arrow-left fs-5"></i>
+        </button>
+        <div class="min-w-0">
+          <h2 class="modal-title editorial-serif h5 fw-bold text-dark mb-0" id="sharePostModalLabel">
+            <i class="bi bi-share text-brand-rose me-1"></i><span id="shareModalHeading" data-default-heading="<%= tr('share.title', 'Share this Post') %>"><%= tr("share.title", "Share this Post") %></span>
+          </h2>
+          <p class="small text-secondary mb-0" style="font-size: 0.76rem;" id="shareModalSubheading" data-default-sub="<%= tr('share.subtitle', 'Choose an app to share or copy the direct link') %>">
+            <%= tr("share.subtitle", "Choose an app to share or copy the direct link") %>
+          </p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <!-- Post Preview Card (what will be shared) -->
+        <div class="share-preview-card mb-3" id="sharePreviewCard">
+          <img src="" alt="" class="share-preview-img d-none" id="sharePreviewImg" onerror="this.classList.add('d-none')" />
+          <div class="p-3">
+            <div class="share-preview-domain mb-1" id="sharePreviewDomain"></div>
+            <div class="fw-bold text-dark lh-sm mb-1" id="shareModalPostTitle"></div>
+            <div class="small text-secondary share-preview-excerpt" id="sharePreviewExcerpt"></div>
+            <div class="d-flex align-items-center gap-2 mt-2">
+              <img src="/images/avatar-3.jpg" alt="" width="22" height="22" class="rounded-circle object-fit-cover" id="sharePreviewAvatar" onerror="this.src='/images/avatar-3.jpg'" />
+              <span class="small fw-semibold text-dark" id="sharePreviewAuthor"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 1: choose app -->
+        <div id="shareStepApps">
+          <div class="share-app-grid mb-3">
+            <% shareApps.forEach((app) => { %>
+              <button type="button" class="share-app-item border-0 bg-transparent" data-share-app="<%= app.key %>" data-share-app-name="<%= app.name %>" data-share-app-icon="<%= app.icon %>" data-share-app-bg="<%= app.bg %>">
+                <span class="share-app-icon" style="background: <%= app.bg %>;">
+                  <i class="bi <%= app.icon %>"></i>
+                </span>
+                <span><%= app.name %></span>
+              </button>
+            <% }) %>
+          </div>
+
+          <div class="input-group input-group-sm">
+            <input type="text" id="shareModalUrlInput" class="form-control rounded-start-pill" readonly aria-label="Share link" />
+            <button
+              type="button"
+              id="shareModalCopyBtn"
+              class="btn btn-brand-rose rounded-end-pill px-3 fw-semibold"
+              data-success-msg="<%= tr('share.successMsg', 'Successful! Link copied & ready to share.') %>"
+            >
+              <i class="bi bi-link-45deg me-1"></i><%= tr("share.copyBtn", "Copy Link") %>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: confirm & share to selected app -->
+        <div id="shareStepConfirm" class="d-none">
+          <label class="form-label small fw-semibold text-dark mb-1" for="shareMessageInput">
+            <%= tr("share.messageLabel", "Your message") %>
+          </label>
+          <textarea id="shareMessageInput" class="form-control form-control-sm rounded-3 mb-2" rows="2"></textarea>
+
+          <div class="theme-subtle-box small text-secondary mb-3 d-none" id="shareAppHint" style="line-height: 1.5;"></div>
+
+          <button type="button" class="btn w-100 rounded-pill fw-semibold text-white py-2 d-inline-flex align-items-center justify-content-center gap-2" id="shareConfirmBtn">
+            <i class="bi" id="shareConfirmIcon"></i>
+            <span id="shareConfirmText"><%= tr("share.shareBtn", "Share") %></span>
+          </button>
+          <a href="#" target="_blank" rel="noopener" class="btn btn-light btn-sm w-100 rounded-pill mt-2 text-secondary d-none" id="shareDownloadImgBtn" download>
+            <i class="bi bi-download me-1"></i><%= tr("share.downloadImage", "Save post image") %>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- I18n strings for share JS -->
+<div
+  id="shareI18n"
+  class="d-none"
+  data-share-to="<%= tr('share.shareTo', 'Share to') %>"
+  data-share-btn="<%= tr('share.shareBtn', 'Share') %>"
+  data-confirm-sub="<%= tr('share.confirmSub', 'Check your post preview, then tap Share.') %>"
+  data-hint-native="<%= tr('share.hintNative', 'doesn\'t let websites post directly. Tap Share to open your phone\'s share sheet and pick the app. On a computer, the post link is copied — paste it in the app (Story, DM, bio, or video description).') %>"
+  data-hint-copied="<%= tr('share.hintCopied', 'Link copied! Paste it in the app that just opened.') %>"
+  data-shared-ok="<%= tr('share.sharedOk', 'Successful! Shared.') %>"
+  data-opened-ok="<%= tr('share.openedOk', 'Successful! Share window opened.') %>"
+></div>
+
+<!-- Client-side Successful! Notification Toast -->
+<div
+  id="clientSuccessToast"
+  class="client-success-toast d-none"
+  role="status"
+  aria-live="polite"
+>
+  <i class="bi bi-check-circle-fill me-2"></i>
+  <span id="clientSuccessToastText">Successful!</span>
+</div>

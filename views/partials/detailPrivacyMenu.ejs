@@ -1,0 +1,45 @@
+<% const tr = typeof t === "function" ? t : (_k, fb) => fb || _k; %>
+<div class="dropdown d-inline-block flex-shrink-0">
+  <button
+    type="button"
+    class="btn btn-sm border-0 p-1 text-brand-rose rounded-circle"
+    data-bs-toggle="dropdown"
+    aria-expanded="false"
+    title="Change <%= fieldLabel %> privacy (<%= tr('post.public', 'Public') %> / <%= tr('post.onlyMe', 'Only Me') %>)"
+    aria-label="Change <%= fieldLabel %> privacy"
+  >
+    <i class="bi bi-pencil"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-4 p-2" style="min-width: 155px;">
+    <li>
+      <form action="/profile/detail/privacy" method="POST">
+        <input type="hidden" name="field" value="<%= fieldKey %>" />
+        <input type="hidden" name="visibility" value="PUBLIC" />
+        <button
+          type="submit"
+          class="dropdown-item rounded-3 small py-1 d-flex align-items-center justify-content-between <%= currentVis === 'PUBLIC' ? 'fw-semibold text-brand-rose' : '' %>"
+        >
+          <span><i class="bi bi-globe2 me-2"></i><%= tr("post.public", "Public") %></span>
+          <% if (currentVis === "PUBLIC") { %>
+            <i class="bi bi-check2"></i>
+          <% } %>
+        </button>
+      </form>
+    </li>
+    <li>
+      <form action="/profile/detail/privacy" method="POST">
+        <input type="hidden" name="field" value="<%= fieldKey %>" />
+        <input type="hidden" name="visibility" value="ONLY_ME" />
+        <button
+          type="submit"
+          class="dropdown-item rounded-3 small py-1 d-flex align-items-center justify-content-between <%= currentVis === 'ONLY_ME' ? 'fw-semibold text-brand-rose' : '' %>"
+        >
+          <span><i class="bi bi-lock-fill me-2"></i><%= tr("post.onlyMe", "Only Me") %></span>
+          <% if (currentVis === "ONLY_ME") { %>
+            <i class="bi bi-check2"></i>
+          <% } %>
+        </button>
+      </form>
+    </li>
+  </ul>
+</div>

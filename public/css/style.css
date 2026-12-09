@@ -1,0 +1,962 @@
+/* Dynamic editorial Light/Dark theme + multi-color palette on top of Bootstrap 5 */
+:root {
+  --brand-rose: #9d3b59;
+  --brand-rose-hover: color-mix(in srgb, var(--brand-rose) 82%, #000000);
+  --brand-accent-text: var(--brand-rose);
+  --brand-soft: color-mix(in srgb, var(--brand-rose) 12%, #ffffff);
+  --brand-soft-strong: color-mix(in srgb, var(--brand-rose) 20%, #ffffff);
+  --bg-editorial: color-mix(in srgb, var(--brand-rose) 7%, #ffffff);
+  --bg-navbar: color-mix(in srgb, var(--brand-rose) 14%, #ffffff);
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: color-mix(in srgb, var(--brand-rose) 4%, #f8f9fa);
+  --editorial-divider: color-mix(in srgb, var(--brand-rose) 20%, #e5e2e4);
+  --editorial-ink: #2a1d22;
+  --editorial-muted: #6c6166;
+  --editorial-border-input: color-mix(in srgb, var(--brand-rose) 18%, #d9d2d5);
+  --editorial-status-bg: color-mix(in srgb, var(--brand-rose) 12%, #ffffff);
+  --editorial-status-ink: color-mix(in srgb, var(--brand-rose) 85%, #000000);
+  --editorial-shadow: rgba(42, 29, 34, 0.12);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-accent-text: color-mix(in srgb, var(--brand-rose) 62%, #ffffff);
+  --brand-soft: color-mix(in srgb, var(--brand-rose) 22%, #1a1619);
+  --brand-soft-strong: color-mix(in srgb, var(--brand-rose) 34%, #1a1619);
+  --bg-editorial: color-mix(in srgb, var(--brand-rose) 8%, #121013);
+  --bg-navbar: color-mix(in srgb, var(--brand-rose) 15%, #181418);
+  --bg-surface: #1e191d;
+  --bg-surface-subtle: #282127;
+  --editorial-divider: color-mix(in srgb, var(--brand-rose) 26%, #2f272d);
+  --editorial-ink: #f4eef0;
+  --editorial-muted: #b7aab0;
+  --editorial-border-input: #3e343a;
+  --editorial-status-bg: color-mix(in srgb, var(--brand-rose) 25%, #1e191d);
+  --editorial-status-ink: #f8dce5;
+  --editorial-shadow: rgba(0, 0, 0, 0.45);
+}
+
+[data-accent="rose"] { --brand-rose: #9d3b59; }
+[data-accent="crimson"] { --brand-rose: #be123c; }
+[data-accent="coral"] { --brand-rose: #e11d48; }
+[data-accent="amber"] { --brand-rose: #b45309; }
+[data-accent="emerald"] { --brand-rose: #15803d; }
+[data-accent="teal"] { --brand-rose: #0f766e; }
+[data-accent="ocean"] { --brand-rose: #2563eb; }
+[data-accent="violet"] { --brand-rose: #7c3aed; }
+
+.editorial-body {
+  background-color: var(--bg-editorial);
+  color: var(--editorial-ink);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.site-navbar-wrap {
+  background-color: var(--bg-navbar);
+  min-height: 76px;
+}
+
+.site-footer-wrap {
+  background-color: var(--bg-navbar);
+}
+
+.editorial-serif {
+  font-family: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+}
+
+.editorial-max {
+  max-width: 1140px;
+}
+
+.editorial-divider-bottom {
+  border-bottom: 1px solid var(--editorial-divider);
+}
+
+.editorial-divider-top {
+  border-top: 1px solid var(--editorial-divider);
+}
+
+.tracking-tight {
+  letter-spacing: -0.02em;
+}
+
+.brand-book-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background-color: var(--bg-surface);
+}
+
+/* Classic fashion accent buttons */
+.btn-brand-rose {
+  background-color: var(--brand-rose);
+  border-color: var(--brand-rose);
+  color: #ffffff;
+}
+
+.btn-brand-rose:hover,
+.btn-brand-rose:focus {
+  background-color: var(--brand-rose-hover);
+  border-color: var(--brand-rose-hover);
+  color: #ffffff;
+}
+
+.btn-outline-brand-rose {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--brand-accent-text);
+  color: var(--brand-accent-text);
+}
+
+.btn-outline-brand-rose:hover,
+.btn-outline-brand-rose:focus {
+  background-color: var(--brand-rose);
+  border-color: var(--brand-rose);
+  color: #ffffff;
+}
+
+.text-brand-rose {
+  color: var(--brand-accent-text) !important;
+}
+
+.badge-fashion-category {
+  background-color: var(--brand-soft);
+  color: var(--brand-accent-text);
+}
+
+/* Two-side flex hero proportions */
+.hero-copy-col {
+  flex: 1 1 50%;
+  max-width: 540px;
+}
+
+.hero-image-col {
+  flex: 1 1 46%;
+  max-width: 500px;
+}
+
+.auth-password-group:focus-within,
+.nav-search-pill:focus-within {
+  border-color: var(--brand-rose) !important;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--brand-rose) 22%, transparent);
+}
+
+/* Register Avatar Silhouette & Preview */
+.register-avatar-frame {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background-color: var(--brand-soft);
+  border: 2px solid var(--editorial-divider);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.register-avatar-icon {
+  font-size: 2.3rem;
+  color: var(--brand-accent-text);
+}
+
+.register-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Facebook-style Floating Icon + Label Input */
+.fb-field {
+  position: relative;
+}
+
+.fb-field-input {
+  height: 52px;
+  padding: 1rem 0.9rem 0.45rem 0.9rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--editorial-border-input);
+  background-color: var(--bg-surface);
+  font-size: 0.95rem;
+  color: var(--editorial-ink);
+  box-shadow: none !important;
+  transition: border-color 0.2s ease;
+}
+
+.fb-field-password .fb-field-input {
+  padding-right: 2.8rem;
+}
+
+.fb-password-masked {
+  -webkit-text-security: disc;
+  text-security: disc;
+}
+
+.fb-field-input:focus {
+  border-color: var(--brand-rose);
+}
+
+.fb-field-label {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--editorial-muted);
+  font-size: 0.93rem;
+  pointer-events: none;
+  background-color: transparent;
+  padding: 0 0.25rem;
+  transform-origin: left center;
+  transition:
+    top 0.18s ease,
+    transform 0.18s ease,
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.fb-field:focus-within .fb-field-label,
+.fb-field.is-filled .fb-field-label {
+  top: 0;
+  transform: translateY(-50%) scale(0.82);
+  background-color: var(--bg-surface);
+  color: var(--brand-accent-text);
+  font-weight: 600;
+}
+
+.fb-password-toggle {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--editorial-muted);
+  padding: 0.25rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.fb-password-toggle:hover {
+  color: var(--brand-accent-text);
+}
+
+/* "or" divider */
+.auth-or-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--editorial-muted);
+  font-size: 0.82rem;
+}
+
+.auth-or-divider::before,
+.auth-or-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--editorial-divider);
+}
+
+.form-check-input:checked {
+  background-color: var(--brand-rose);
+  border-color: var(--brand-rose);
+}
+
+/* Social login circular icon buttons */
+.social-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid var(--editorial-divider);
+  background-color: var(--bg-surface);
+  color: var(--editorial-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.social-icon-btn:hover {
+  background-color: var(--brand-soft);
+  border-color: var(--brand-rose);
+  color: var(--brand-accent-text);
+}
+
+.featured-card-img {
+  height: 210px;
+  display: block;
+  object-position: top center;
+}
+
+.object-top-center {
+  object-position: top center;
+}
+
+.post-full-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  object-fit: contain;
+  object-position: top center;
+  background-color: var(--bg-surface-subtle);
+}
+
+/* Facebook-style Profile Cover & Overlapping Avatar */
+.profile-cover-wrap {
+  height: 170px;
+  background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand-soft-strong) 50%, var(--bg-editorial) 100%);
+}
+
+@media (min-width: 768px) {
+  .profile-cover-wrap {
+    height: 190px;
+  }
+}
+
+.profile-avatar-overlap {
+  width: 96px;
+  height: 96px;
+  margin-top: -48px;
+  border-radius: 50%;
+  border: 4px solid var(--bg-surface);
+  background-color: var(--brand-soft);
+  box-shadow: 0 4px 14px var(--editorial-shadow);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* Footer links & social buttons */
+.footer-nav-link {
+  color: var(--editorial-muted);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.footer-nav-link:hover {
+  color: var(--brand-accent-text);
+}
+
+.footer-social-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--bg-surface);
+  color: var(--editorial-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.footer-social-btn:hover {
+  background-color: var(--brand-rose);
+  color: #ffffff;
+}
+
+/* Website-matched Notification Banners */
+.alert-editorial-status {
+  background-color: var(--editorial-status-bg);
+  border: 1px solid var(--editorial-divider);
+  color: var(--editorial-status-ink);
+}
+
+.alert-editorial-error {
+  background-color: #fbe7ea;
+  border: 1px solid #e7b8c3;
+  color: #842038;
+}
+
+[data-theme="dark"] .alert-editorial-error {
+  background-color: #3a1a22;
+  border-color: #6b2b3b;
+  color: #f9cbd4;
+}
+
+.alert-editorial-status .btn-close,
+.alert-editorial-error .btn-close {
+  opacity: 0.7;
+}
+
+.profile-photo-trigger {
+  cursor: pointer;
+}
+
+.profile-camera-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--bg-surface);
+  color: var(--brand-accent-text);
+  border: 1.5px solid var(--editorial-divider);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+}
+
+/* Saved Gmail Suggestions & Auto-Fill Password Prompt */
+.saved-accounts-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 56px;
+  z-index: 30;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--editorial-divider);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px var(--editorial-shadow);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0.35rem;
+}
+
+.saved-account-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.saved-account-option:hover,
+.saved-account-option:focus-within {
+  background-color: var(--brand-soft);
+}
+
+.saved-account-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background-color: var(--brand-soft);
+  color: var(--brand-accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.saved-account-remove {
+  border: 0;
+  background: transparent;
+  color: var(--editorial-muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.saved-account-remove:hover {
+  background-color: var(--brand-soft-strong);
+  color: var(--brand-accent-text);
+}
+
+.fill-password-prompt,
+.theme-subtle-box {
+  background-color: var(--brand-soft);
+  border: 1px solid var(--editorial-divider);
+  border-radius: 14px;
+  padding: 0.75rem 0.9rem;
+}
+
+/* Theme & Color Palette Switcher */
+.theme-nav-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--brand-rose);
+  border: 1.5px solid var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--editorial-divider);
+}
+
+.theme-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.theme-swatch-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 0.85rem;
+  cursor: pointer;
+  margin: 0 auto;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.theme-swatch-btn:hover {
+  transform: scale(1.1);
+}
+
+.theme-swatch-btn.is-active {
+  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--editorial-ink);
+}
+
+.theme-custom-picker {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--editorial-divider);
+  border-radius: 50%;
+  overflow: hidden;
+  background: transparent;
+  cursor: pointer;
+}
+
+.theme-custom-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.theme-custom-picker::-webkit-color-swatch {
+  border: none;
+  border-radius: 50%;
+}
+
+/* Dark Mode Overrides for Bootstrap Utility Classes & Controls */
+[data-theme="dark"] .bg-white {
+  background-color: var(--bg-surface) !important;
+  color: var(--editorial-ink);
+}
+
+[data-theme="dark"] .bg-light {
+  background-color: var(--bg-surface-subtle) !important;
+  color: var(--editorial-ink);
+}
+
+[data-theme="dark"] .text-dark {
+  color: var(--editorial-ink) !important;
+}
+
+[data-theme="dark"] .text-secondary,
+[data-theme="dark"] .text-muted,
+[data-theme="dark"] .form-text {
+  color: var(--editorial-muted) !important;
+}
+
+[data-theme="dark"] .btn-light {
+  background-color: var(--bg-surface-subtle);
+  border-color: var(--editorial-divider);
+  color: var(--editorial-ink);
+}
+
+[data-theme="dark"] .btn-light:hover,
+[data-theme="dark"] .btn-light:focus {
+  background-color: var(--brand-soft);
+  border-color: var(--brand-rose);
+  color: var(--editorial-ink);
+}
+
+[data-theme="dark"] .form-control,
+[data-theme="dark"] .form-select {
+  background-color: var(--bg-surface-subtle);
+  border-color: var(--editorial-border-input);
+  color: var(--editorial-ink);
+}
+
+[data-theme="dark"] .form-control:focus,
+[data-theme="dark"] .form-select:focus {
+  background-color: var(--bg-surface-subtle);
+  border-color: var(--brand-rose);
+  color: var(--editorial-ink);
+}
+
+[data-theme="dark"] .dropdown-menu,
+[data-theme="dark"] .modal-content {
+  background-color: var(--bg-surface);
+  color: var(--editorial-ink);
+  border: 1px solid var(--editorial-divider);
+}
+
+[data-theme="dark"] .dropdown-item {
+  color: var(--editorial-ink);
+}
+
+[data-theme="dark"] .dropdown-item:hover,
+[data-theme="dark"] .dropdown-item:focus {
+  background-color: var(--brand-soft);
+  color: var(--editorial-ink);
+}
+
+[data-theme="dark"] .btn-close {
+  filter: invert(1) grayscale(100%) brightness(180%);
+}
+
+[data-theme="dark"] .nav-search-pill {
+  border-color: var(--editorial-divider) !important;
+}
+
+/* Notification Bell & Dropdown */
+.noti-bell-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.noti-bell-badge {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--brand-rose);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid var(--bg-navbar);
+}
+
+.noti-dropdown-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.noti-item-unread {
+  background-color: var(--brand-soft);
+}
+
+.noti-unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--brand-rose);
+  flex-shrink: 0;
+}
+
+.noti-item-row {
+  transition: background-color 0.15s ease;
+}
+
+.noti-item-row:hover {
+  background-color: var(--bg-surface-subtle);
+}
+
+.noti-item-row.noti-item-unread:hover {
+  background-color: var(--brand-soft);
+}
+
+.noti-item-link {
+  color: inherit;
+}
+
+.editorial-divider-top {
+  border-top: 1px solid var(--editorial-divider);
+}
+
+/* Cross (×) Dismiss Button for Notification & Profile View Rows */
+.item-dismiss-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--editorial-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.item-dismiss-btn:hover,
+.item-dismiss-btn:focus-visible {
+  background-color: var(--brand-soft);
+  color: var(--brand-rose);
+}
+
+/* Post Bottom Action Bar (Follow, Love, Share, Three-Dots Menu with small icons) */
+.post-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  border: 1px solid var(--editorial-divider);
+  background-color: var(--bg-surface-subtle);
+  color: var(--editorial-ink);
+  border-radius: 999px;
+  padding: 0.22rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.post-action-btn i {
+  font-size: 0.78rem;
+}
+
+.post-action-btn:hover:not(:disabled) {
+  background-color: var(--brand-soft);
+  border-color: var(--brand-rose);
+  color: var(--brand-accent-text);
+}
+
+.post-action-btn.is-loved,
+.post-action-btn.is-saved,
+.post-action-btn.is-active-action {
+  background-color: var(--brand-soft);
+  border-color: var(--editorial-divider);
+  color: var(--brand-accent-text);
+}
+
+.post-like-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.post-dots-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--editorial-divider);
+  background-color: var(--bg-surface-subtle);
+  color: var(--editorial-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.post-dots-btn:hover {
+  background-color: var(--brand-soft);
+  color: var(--brand-accent-text);
+}
+
+.post-dots-menu {
+  min-width: 145px;
+}
+
+.post-menu-item {
+  font-size: 0.78rem;
+}
+
+.post-menu-item i {
+  font-size: 0.78rem;
+}
+
+/* Social Apps Share Modal Grid & Client Success Toast */
+.share-app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem 0.5rem;
+}
+
+.share-app-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  text-decoration: none;
+  color: var(--editorial-ink);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.4rem 0.25rem;
+  border-radius: 12px;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.share-app-item:hover {
+  background-color: var(--brand-soft);
+  color: var(--brand-accent-text);
+  transform: translateY(-2px);
+}
+
+.share-app-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 1.2rem;
+  box-shadow: 0 4px 10px var(--editorial-shadow);
+}
+
+.login-required-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: var(--brand-soft);
+  color: var(--brand-rose);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+.share-preview-card {
+  border: 1px solid var(--editorial-divider);
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--bg-surface-subtle);
+}
+
+.share-preview-img {
+  width: 100%;
+  height: 155px;
+  object-fit: cover;
+  display: block;
+}
+
+.share-preview-domain {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--editorial-muted);
+}
+
+.share-preview-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.4;
+}
+
+.client-success-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1085;
+  background-color: var(--editorial-status-bg);
+  color: var(--editorial-status-ink);
+  border: 1px solid var(--editorial-divider);
+  border-radius: 999px;
+  padding: 0.6rem 1.15rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: 0 8px 24px var(--editorial-shadow);
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Post Comments, Replies, @Mentions & Reactions */
+.comment-bubble {
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--editorial-divider);
+  border-radius: 16px;
+  padding: 0.65rem 0.9rem;
+}
+
+.comment-bubble-reply {
+  border-radius: 14px;
+  padding: 0.55rem 0.8rem;
+}
+
+.comment-replies-list {
+  border-left: 2px solid var(--editorial-divider);
+}
+
+.comment-mention {
+  color: var(--brand-rose);
+  font-weight: 600;
+}
+
+.comment-action-link {
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0.25rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--editorial-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.comment-action-link:hover,
+.comment-action-link.is-reacted {
+  color: var(--brand-rose);
+}
+
+.comment-react-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* @Mention Autocomplete Dropdown */
+.mention-dropdown {
+  position: fixed;
+  z-index: 1090;
+  min-width: 220px;
+  max-width: 280px;
+  max-height: 220px;
+  overflow-y: auto;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--editorial-divider);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px var(--editorial-shadow);
+  padding: 0.3rem;
+}
+
+.mention-option-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--editorial-ink);
+  border-radius: 10px;
+  padding: 0.42rem 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.mention-option-btn:hover,
+.mention-option-btn.is-active {
+  background-color: var(--brand-soft);
+  color: var(--brand-accent-text);
+}

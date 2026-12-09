@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Join BLOG</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      defer
+    ></script>
+    <script src="/js/app.js" defer></script>
+  </head>
+
+  <body class="editorial-body d-flex flex-column min-vh-100">
+    <%- include('../partials/navbar') %>
+
+    <main class="flex-grow-1 d-flex align-items-center py-5">
+      <div class="container editorial-max">
+        <div class="mx-auto bg-white rounded-4 p-4 p-md-5 shadow-sm" style="max-width: 460px;">
+          <%- include('../partials/message') %>
+
+          <% const tr = typeof t === "function" ? t : (_k, fb) => fb || _k; %>
+          <div class="text-center mb-4">
+            <h1 class="editorial-serif h2 fw-bold text-dark mb-3"><%= tr("auth.joinTitle", "Join BLOG") %></h1>
+
+            <!-- Person Avatar Silhouette (auto-previews Image URL when entered) -->
+            <div class="register-avatar-frame mx-auto mb-2" id="registerAvatarFrame">
+              <i class="bi bi-person-fill register-avatar-icon" id="registerAvatarIcon" aria-hidden="true"></i>
+              <img
+                src="<%= typeof formData !== 'undefined' && formData.avatarUrl ? formData.avatarUrl : '' %>"
+                alt="Profile preview"
+                id="registerAvatarPreview"
+                class="register-avatar-img <%= typeof formData !== 'undefined' && formData.avatarUrl ? '' : 'd-none' %>"
+              />
+            </div>
+            <p class="small text-secondary mb-0">
+              <%= tr("auth.joinSubtitle", "Create your fashion writer account") %>
+            </p>
+          </div>
+
+          <form action="/auth/register" method="POST" autocomplete="off" data-auth-form novalidate>
+            <div class="alert alert-danger border-0 rounded-4 small d-none mb-3" data-form-error role="alert"></div>
+
+            <!-- Image URL (accepts any website URL) -->
+            <div class="mb-3">
+              <div class="fb-field">
+                <input
+                  type="url"
+                  id="avatarUrl"
+                  name="avatarUrl"
+                  value="<%= typeof formData !== 'undefined' && formData.avatarUrl ? formData.avatarUrl : '' %>"
+                  class="form-control fb-field-input"
+                  data-avatar-url-input
+                />
+                <label for="avatarUrl" class="fb-field-label">
+                  <i class="bi bi-image" aria-hidden="true"></i>
+                  <span><%= tr("auth.imageUrlLabel", "Image URL") %></span>
+                </label>
+              </div>
+              <div class="form-text text-secondary" style="font-size: 0.76rem;">
+                <%= tr("auth.imageUrlHint", "Any website image URL (optional)") %>
+              </div>
+            </div>
+
+            <!-- Name -->
+            <div class="mb-3">
+              <div class="fb-field">
+                <input
+                  type="text"
+                  id="username"
+                  name="username"
+                  value="<%= typeof formData !== 'undefined' && formData.username ? formData.username : '' %>"
+                  class="form-control fb-field-input"
+                  minlength="2"
+                  required
+                  data-username-input
+                />
+                <label for="username" class="fb-field-label">
+                  <i class="bi bi-person" aria-hidden="true"></i>
+                  <span><%= tr("auth.nameLabel", "Name") %></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Email -->
+            <div class="mb-3">
+              <div class="fb-field">
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  value="<%= typeof formData !== 'undefined' && formData.email ? formData.email : '' %>"
+                  class="form-control fb-field-input"
+                  autocomplete="off"
+                  readonly
+                  data-no-autofill
+                  required
+                  data-gmail-input
+                />
+                <label for="email" class="fb-field-label">
+                  <i class="bi bi-envelope" aria-hidden="true"></i>
+                  <span><%= tr("auth.emailLabel", "Email") %></span>
+                </label>
+              </div>
+              <div class="form-text text-secondary" style="font-size: 0.76rem;">
+                <%= tr("auth.emailHint", "Must include @ and gmail.com") %>
+              </div>
+            </div>
+
+            <!-- Password with floating icon+label and eye-slash toggle -->
+            <div class="mb-3">
+              <div class="fb-field fb-field-password">
+                <input
+                  type="text"
+                  id="registerPassword"
+                  name="password"
+                  value=""
+                  class="form-control fb-field-input fb-password-masked"
+                  minlength="6"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  readonly
+                  data-no-autofill
+                  data-password-masked="true"
+                  required
+                  data-password-input
+                />
+                <label for="registerPassword" class="fb-field-label">
+                  <i class="bi bi-lock" aria-hidden="true"></i>
+                  <span><%= tr("auth.passwordLabel", "Password") %></span>
+                </label>
+                <button
+                  type="button"
+                  class="fb-password-toggle"
+                  data-toggle-password
+                  data-target="registerPassword"
+                  aria-label="Toggle password visibility"
+                >
+                  <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="form-text text-secondary" style="font-size: 0.76rem;">
+                <%= tr("auth.passwordHint", "Minimum 6 characters") %>
+              </div>
+            </div>
+
+            <!-- Agreement Checkbox -->
+            <div class="form-check mb-4">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="acceptTerms"
+                name="acceptTerms"
+                value="on"
+                <%= typeof formData !== 'undefined' && formData.acceptTerms ? 'checked' : '' %>
+                required
+                data-terms-checkbox
+              />
+              <label class="form-check-label small text-secondary" for="acceptTerms">
+                <%= tr("auth.termsTextBefore", "I accept the") %> <span class="text-dark fw-medium"><%= tr("auth.termsService", "Terms of Service") %></span> &amp; <span class="text-dark fw-medium"><%= tr("auth.termsPolicy", "Privacy Policy") %></span>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              class="btn btn-brand-rose w-100 rounded-pill py-2 fw-semibold"
+            >
+              <%= tr("auth.createAccountBtn", "Create Account") %>
+            </button>
+          </form>
+
+          <div class="auth-or-divider my-3">
+            <span><%= tr("auth.or", "or") %></span>
+          </div>
+
+          <div class="text-center small text-secondary">
+            <%= tr("auth.haveAccount", "Already have an account?") %>
+            <a href="/auth/login" class="text-brand-rose fw-semibold text-decoration-none">
+              <%= tr("auth.signInRightAway", "Sign in right away") %>
+            </a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+  </body>
+</html>

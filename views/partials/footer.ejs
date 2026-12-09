@@ -1,0 +1,93 @@
+<%
+  const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+  const trCat = typeof tCat === "function" ? tCat : (c) => c;
+%>
+<footer class="site-footer-wrap editorial-divider-top mt-5">
+  <div class="container editorial-max py-5">
+    <div class="row g-4 justify-content-between">
+      <!-- Brand & Social -->
+      <div class="col-lg-5 col-md-6">
+        <a
+          href="/"
+          class="d-inline-flex align-items-center gap-2 text-decoration-none text-dark fs-4 mb-3"
+        >
+          <span class="brand-book-badge" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 3.2C11.1 3.2 10.4 3.9 10.4 4.8C10.4 5.45 10.78 6.01 11.33 6.26L12 7.2L15.2 9.4C15.7 9.75 15.45 10.5 14.84 10.5H9.16C8.55 10.5 8.3 9.75 8.8 9.4L12 7.2"
+                stroke="#6b2339"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M9.1 10.5L7.4 18.8C7.28 19.38 7.72 19.95 8.32 19.95H15.68C16.28 19.95 16.72 19.38 16.6 18.8L14.9 10.5H9.1Z"
+                fill="#f4b6c2"
+                stroke="#6b2339"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+              <circle cx="18.5" cy="5.5" r="1.2" fill="#eab308" />
+            </svg>
+          </span>
+          <span class="editorial-serif fw-bold">BLOG</span>
+        </a>
+        <p class="small text-secondary mb-3" style="max-width: 300px; line-height: 1.6;">
+          <%= tr("footer.tagline", "A calm editorial home for luxury edits, street style notes, and independent fashion voices.") %>
+        </p>
+        <div class="d-flex align-items-center gap-2">
+          <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="footer-social-btn" aria-label="Instagram" title="Instagram">
+            <i class="bi bi-instagram"></i>
+          </a>
+          <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="footer-social-btn" aria-label="Facebook" title="Facebook">
+            <i class="bi bi-facebook"></i>
+          </a>
+          <a href="https://pinterest.com" target="_blank" rel="noopener noreferrer" class="footer-social-btn" aria-label="Pinterest" title="Pinterest">
+            <i class="bi bi-pinterest"></i>
+          </a>
+          <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" class="footer-social-btn" aria-label="YouTube" title="YouTube">
+            <i class="bi bi-youtube"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Explore -->
+      <div class="col-6 col-md-3 col-lg-3">
+        <h3 class="small fw-bold text-uppercase text-dark mb-3" style="letter-spacing: 0.05em;">
+          <%= tr("footer.explore", "Explore") %>
+        </h3>
+        <ul class="list-unstyled d-flex flex-column gap-2 small mb-0">
+          <li><a href="/" class="footer-nav-link"><%= tr("footer.home", "Home") %></a></li>
+          <li><a href="/posts" class="footer-nav-link"><%= tr("nav.readPosts", "Read Posts") %></a></li>
+          <li><a href="/posts/new" class="footer-nav-link"><%= tr("nav.createPost", "Create Post") %></a></li>
+          <li><a href="/auth/login" class="footer-nav-link"><%= tr("auth.signInBtn", "Sign in") %></a></li>
+          <li><a href="/auth/register" class="footer-nav-link"><%= tr("auth.joinTitle", "Join BLOG") %></a></li>
+        </ul>
+      </div>
+
+      <!-- Fashion Categories -->
+      <div class="col-6 col-md-3 col-lg-3">
+        <h3 class="small fw-bold text-uppercase text-dark mb-3" style="letter-spacing: 0.05em;">
+          <%= tr("footer.categories", "Categories") %>
+        </h3>
+        <ul class="list-unstyled d-flex flex-column gap-2 small mb-0">
+          <li><a href="/posts?category=Luxury" class="footer-nav-link"><%= trCat("Luxury") %></a></li>
+          <li><a href="/posts?category=Streetwear" class="footer-nav-link"><%= trCat("Streetwear") %></a></li>
+          <li><a href="/posts?category=Haute%20Couture" class="footer-nav-link"><%= trCat("Haute Couture") %></a></li>
+          <li><a href="/posts?category=Minimalist" class="footer-nav-link"><%= trCat("Minimalist") %></a></li>
+          <li><a href="/posts?category=Runway" class="footer-nav-link"><%= trCat("Runway") %></a></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Bottom Legal / Copyright Bar -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-4 mt-4 editorial-divider-top small text-secondary">
+      <span>&copy; <%= new Date().getFullYear() %> <%= tr("footer.rights", "BLOG Editorial. All rights reserved.") %></span>
+      <div class="d-flex align-items-center gap-3">
+        <a href="mailto:hello@blogfashion.com" class="footer-nav-link"><%= tr("footer.support", "Support") %></a>
+        <a href="/posts" class="footer-nav-link"><%= tr("footer.archive", "Archive") %></a>
+        <a href="/auth/register" class="footer-nav-link"><%= tr("footer.writeForUs", "Write for Us") %></a>
+      </div>
+    </div>
+  </div>
+</footer>

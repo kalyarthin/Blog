@@ -1,0 +1,477 @@
+<%
+  const activePath = typeof currentPath !== "undefined" ? currentPath : "/";
+  const activeFilters = typeof filters !== "undefined" && filters ? filters : {};
+  const activeQuery = activeFilters.q ? activeFilters.q : "";
+  const activeCategory = activeFilters.category ? activeFilters.category : "";
+  const categoriesList =
+    typeof fashionCategories !== "undefined" && Array.isArray(fashionCategories)
+      ? fashionCategories
+      : ["Luxury", "Streetwear", "Haute Couture", "Minimalist", "Vintage", "Sustainable", "Accessories", "Runway"];
+  const isLoggedIn = typeof userId !== "undefined" && Boolean(userId);
+  const rawName = typeof username !== "undefined" && username ? username : "Writer";
+  const displayUsername =
+    typeof formatName === "function"
+      ? formatName(rawName)
+      : rawName.trim().split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+  const userAvatarSrc =
+    typeof avatarUrl !== "undefined" && avatarUrl
+      ? avatarUrl
+      : "/images/avatar-3.jpg";
+  const activeLang = typeof lang !== "undefined" && lang === "my" ? "my" : "en";
+  const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+  const trCat = typeof tCat === "function" ? tCat : (c) => c;
+  const redirectTarget = encodeURIComponent(
+    typeof currentUrl !== "undefined" && currentUrl ? currentUrl : activePath,
+  );
+%>
+<script>
+  (function () {
+    try {
+      var mode = localStorage.getItem("blog_theme_mode_v1") === "dark" ? "dark" : "light";
+      var accent = localStorage.getItem("blog_theme_accent_v1") || "rose";
+      var custom = localStorage.getItem("blog_theme_custom_v1") || "";
+      var root = document.documentElement;
+      root.setAttribute("data-theme", mode);
+      root.setAttribute("data-bs-theme", mode);
+      if (accent === "custom" && /^#[0-9a-f]{6}$/i.test(custom)) {
+        root.setAttribute("data-accent", "custom");
+        root.style.setProperty("--brand-rose", custom);
+      } else {
+        root.setAttribute("data-accent", accent);
+        root.style.removeProperty("--brand-rose");
+      }
+    } catch (e) {}
+  })();
+</script>
+<header class="site-navbar-wrap sticky-top editorial-divider-bottom">
+  <nav class="navbar navbar-expand-lg py-3">
+    <div class="container editorial-max">
+      <!-- Left: Chic Fashion Logo + "BLOG" + Search with X clear button -->
+      <div class="d-flex align-items-center gap-3 flex-grow-1 min-w-0">
+        <a
+          class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 m-0 text-dark fs-4 tracking-tight"
+          href="/"
+        >
+          <span class="brand-book-badge" aria-hidden="true">
+            <!-- Fashion Dress / Couture Hanger Emblem -->
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 3.2C11.1 3.2 10.4 3.9 10.4 4.8C10.4 5.45 10.78 6.01 11.33 6.26L12 7.2L15.2 9.4C15.7 9.75 15.45 10.5 14.84 10.5H9.16C8.55 10.5 8.3 9.75 8.8 9.4L12 7.2"
+                stroke="#6b2339"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M9.1 10.5L7.4 18.8C7.28 19.38 7.72 19.95 8.32 19.95H15.68C16.28 19.95 16.72 19.38 16.6 18.8L14.9 10.5H9.1Z"
+                fill="#f4b6c2"
+                stroke="#6b2339"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M9.6 13.6H14.4"
+                stroke="#9d3b59"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+              <circle cx="18.5" cy="5.5" r="1.2" fill="#eab308" />
+            </svg>
+          </span>
+          <span class="editorial-serif fw-bold">BLOG</span>
+        </a>
+
+        <form
+          action="/posts"
+          method="GET"
+          class="d-none d-sm-block flex-grow-1"
+          style="max-width: 240px;"
+          role="search"
+        >
+          <% if (activeCategory) { %>
+            <input type="hidden" name="category" value="<%= activeCategory %>" />
+          <% } %>
+          <div class="input-group nav-search-pill bg-white rounded-pill px-3 py-1 border border-transparent">
+            <span class="input-group-text bg-transparent border-0 text-secondary p-0 pe-2">
+              <i class="bi bi-search small"></i>
+            </span>
+            <input
+              type="text"
+              name="q"
+              id="navSearchInput"
+              value="<%= activeQuery %>"
+              class="form-control form-control-sm bg-transparent border-0 shadow-none p-0"
+              aria-label="Search posts"
+            />
+            <button
+              type="button"
+              id="clearSearchBtn"
+              class="btn border-0 bg-transparent text-secondary p-0 ps-2"
+              aria-label="Clear search"
+              title="Clear search"
+            >
+              <i class="bi bi-x-lg" style="font-size: 0.72rem;"></i>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Mobile Toggle -->
+      <button
+        class="navbar-toggler border-0 shadow-none p-1 text-dark"
+        type="button"
+        data-bs-toggle="collapse"
+        data-bs-target="#mainNavigation"
+        aria-controls="mainNavigation"
+        aria-expanded="false"
+        aria-label="Toggle navigation"
+      >
+        <i class="bi bi-list fs-4"></i>
+      </button>
+
+      <!-- Right: Fashion Categories, Language, Theme, Notification Bell, User Account Dropdown -->
+      <div class="collapse navbar-collapse flex-grow-0" id="mainNavigation">
+        <!-- Mobile Search -->
+        <form action="/posts" method="GET" class="d-sm-none my-3" role="search">
+          <% if (activeCategory) { %>
+            <input type="hidden" name="category" value="<%= activeCategory %>" />
+          <% } %>
+          <div class="input-group nav-search-pill bg-white rounded-pill px-3 py-1 border border-transparent">
+            <span class="input-group-text bg-transparent border-0 text-secondary p-0 pe-2">
+              <i class="bi bi-search small"></i>
+            </span>
+            <input
+              type="text"
+              name="q"
+              value="<%= activeQuery %>"
+              class="form-control form-control-sm bg-transparent border-0 shadow-none p-0"
+              aria-label="Search posts"
+              data-mobile-search-input
+            />
+            <button
+              type="button"
+              class="btn border-0 bg-transparent text-secondary p-0 ps-2"
+              data-clear-search
+              aria-label="Clear search"
+            >
+              <i class="bi bi-x-lg" style="font-size: 0.72rem;"></i>
+            </button>
+          </div>
+        </form>
+
+        <ul class="navbar-nav align-items-lg-center gap-2 ms-auto pt-2 pt-lg-0">
+          <!-- Fashion Categories Dropdown -->
+          <li class="nav-item dropdown">
+            <a
+              class="btn btn-light rounded-pill px-3 py-2 fw-medium dropdown-toggle text-dark"
+              href="#"
+              role="button"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+            >
+              <%= activeCategory ? trCat(activeCategory) : tr("nav.categories", "Categories") %>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-4 p-2 mt-2">
+              <li>
+                <a
+                  class="dropdown-item rounded-3 small py-2 <%= !activeCategory ? 'fw-semibold text-brand-rose' : '' %>"
+                  href="/posts"
+                >
+                  <%= tr("nav.allFashion", "All Fashion") %>
+                </a>
+              </li>
+              <li><hr class="dropdown-divider my-1 opacity-25" /></li>
+              <% categoriesList.forEach((cat) => { %>
+                <li>
+                  <a
+                    class="dropdown-item rounded-3 small py-2 <%= activeCategory.toLowerCase() === cat.toLowerCase() ? 'fw-semibold text-brand-rose' : '' %>"
+                    href="/posts?category=<%= encodeURIComponent(cat) %>"
+                  >
+                    <%= trCat(cat) %>
+                  </a>
+                </li>
+              <% }) %>
+            </ul>
+          </li>
+
+          <!-- Language Switcher (English / Myanmar with country flags) -->
+          <li class="nav-item dropdown">
+            <button
+              type="button"
+              id="langSwitcherBtn"
+              class="btn btn-light rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2 fw-medium dropdown-toggle text-dark"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+              aria-label="<%= tr('nav.language', 'Language') %>"
+              title="<%= tr('nav.language', 'Language') %>"
+            >
+              <%- include('./flagIcon', { code: activeLang }) %>
+              <span class="small fw-semibold"><%= activeLang === "my" ? tr("lang.shortMy", "မြန်မာ") : tr("lang.shortEn", "EN") %></span>
+            </button>
+            <ul
+              id="langSwitcherMenu"
+              class="dropdown-menu dropdown-menu-end border-0 shadow rounded-4 p-2 mt-2"
+              style="min-width: 175px;"
+            >
+              <li>
+                <a
+                  href="/lang?set=en&redirect=<%= redirectTarget %>"
+                  class="dropdown-item rounded-3 small py-2 d-flex align-items-center justify-content-between <%= activeLang === 'en' ? 'fw-semibold text-brand-rose' : '' %>"
+                >
+                  <span class="d-inline-flex align-items-center gap-2">
+                    <%- include('./flagIcon', { code: 'en' }) %>
+                    <span><%= tr("lang.en", "English") %></span>
+                  </span>
+                  <% if (activeLang === "en") { %>
+                    <i class="bi bi-check2"></i>
+                  <% } %>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/lang?set=my&redirect=<%= redirectTarget %>"
+                  class="dropdown-item rounded-3 small py-2 d-flex align-items-center justify-content-between <%= activeLang === 'my' ? 'fw-semibold text-brand-rose' : '' %>"
+                >
+                  <span class="d-inline-flex align-items-center gap-2">
+                    <%- include('./flagIcon', { code: 'my' }) %>
+                    <span><%= tr("lang.my", "မြန်မာ") %></span>
+                  </span>
+                  <% if (activeLang === "my") { %>
+                    <i class="bi bi-check2"></i>
+                  <% } %>
+                </a>
+              </li>
+            </ul>
+          </li>
+
+          <!-- Theme Mode (Light / Dark) & Multi-Color Palette Dropdown -->
+          <li class="nav-item dropdown">
+            <button
+              type="button"
+              id="themeToggleDropdownBtn"
+              class="btn btn-light rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2 fw-medium"
+              data-bs-toggle="dropdown"
+              data-bs-auto-close="outside"
+              aria-expanded="false"
+              aria-label="Theme and color settings"
+              title="<%= tr('nav.theme', 'Theme') %>"
+            >
+              <i class="bi bi-sun-fill text-brand-rose" id="themeModeNavIcon" aria-hidden="true"></i>
+              <span class="theme-nav-dot" aria-hidden="true"></span>
+              <span class="d-lg-none"><%= tr("nav.theme", "Theme") %></span>
+            </button>
+            <div
+              id="themeSwitcherMenu"
+              class="dropdown-menu dropdown-menu-end border-0 shadow rounded-4 p-3 mt-2"
+              style="min-width: 248px;"
+            >
+              <div class="small fw-semibold text-dark mb-2"><%= tr("nav.appearance", "Appearance") %></div>
+              <div class="d-flex gap-2 mb-3">
+                <button
+                  type="button"
+                  class="btn btn-sm flex-fill rounded-pill fw-medium"
+                  data-theme-mode-btn="light"
+                >
+                  <i class="bi bi-sun me-1"></i><%= tr("nav.light", "Light") %>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm flex-fill rounded-pill fw-medium"
+                  data-theme-mode-btn="dark"
+                >
+                  <i class="bi bi-moon-stars me-1"></i><%= tr("nav.dark", "Dark") %>
+                </button>
+              </div>
+
+              <div class="small fw-semibold text-dark mb-2"><%= tr("nav.themeColor", "Theme Color") %></div>
+              <div class="theme-color-grid mb-3">
+                <% const themeSwatches = [
+                  { id: "rose", label: "Blush Rose", hex: "#9d3b59" },
+                  { id: "crimson", label: "Crimson", hex: "#be123c" },
+                  { id: "coral", label: "Coral Pink", hex: "#e11d48" },
+                  { id: "amber", label: "Warm Amber", hex: "#b45309" },
+                  { id: "emerald", label: "Emerald", hex: "#15803d" },
+                  { id: "teal", label: "Teal", hex: "#0f766e" },
+                  { id: "ocean", label: "Ocean Blue", hex: "#2563eb" },
+                  { id: "violet", label: "Royal Violet", hex: "#7c3aed" },
+                ]; %>
+                <% themeSwatches.forEach((swatch) => { %>
+                  <button
+                    type="button"
+                    class="theme-swatch-btn"
+                    style="background-color: <%= swatch.hex %>;"
+                    data-accent-choice="<%= swatch.id %>"
+                    data-accent-hex="<%= swatch.hex %>"
+                    title="<%= swatch.label %>"
+                    aria-label="<%= swatch.label %>"
+                  ></button>
+                <% }) %>
+              </div>
+
+              <div class="d-flex align-items-center justify-content-between pt-2 editorial-divider-top">
+                <label for="customAccentPicker" class="d-inline-flex align-items-center gap-2 small text-secondary mb-0" style="cursor: pointer;">
+                  <input
+                    type="color"
+                    id="customAccentPicker"
+                    class="theme-custom-picker"
+                    value="#9d3b59"
+                    aria-label="<%= tr('nav.customColor', 'Custom color') %>"
+                  />
+                  <span><%= tr("nav.customColor", "Custom color") %></span>
+                </label>
+                <button
+                  type="button"
+                  id="resetThemeBtn"
+                  class="btn btn-link btn-sm text-brand-rose text-decoration-none p-0 small"
+                >
+                  <%= tr("nav.reset", "Reset") %>
+                </button>
+              </div>
+            </div>
+          </li>
+
+          <% if (isLoggedIn) { %>
+            <%
+              const notiList = typeof notifications !== "undefined" && Array.isArray(notifications) ? notifications : [];
+              const totalNotiCount = typeof totalNotificationCount !== "undefined" ? Number(totalNotificationCount) : notiList.length;
+              const unreadCount = typeof unreadNotificationCount !== "undefined" ? Number(unreadNotificationCount) : 0;
+            %>
+            <!-- Notification Bell Dropdown -->
+            <li class="nav-item dropdown">
+              <button
+                type="button"
+                id="notiBellBtn"
+                class="btn btn-light rounded-circle noti-bell-btn text-dark"
+                data-bs-toggle="dropdown"
+                data-bs-auto-close="false"
+                aria-expanded="false"
+                aria-label="<%= tr('noti.title', 'Notifications') %>"
+                title="<%= tr('noti.title', 'Notifications') %>"
+              >
+                <i class="bi <%= unreadCount > 0 ? 'bi-bell-fill text-brand-rose' : 'bi-bell' %>" id="notiBellIcon" aria-hidden="true"></i>
+                <% if (unreadCount > 0) { %>
+                  <span class="noti-bell-badge" id="notiUnreadBadge"><%= unreadCount > 99 ? '99+' : unreadCount %></span>
+                <% } %>
+              </button>
+              <div
+                id="notiBellMenu"
+                class="dropdown-menu dropdown-menu-end border-0 shadow rounded-4 p-0 mt-2 overflow-hidden"
+                style="width: 340px; max-width: 92vw;"
+              >
+                <div class="d-flex align-items-center justify-content-between px-3 py-2 editorial-divider-bottom">
+                  <span class="small fw-bold text-dark">
+                    <i class="bi bi-bell text-brand-rose me-1"></i><%= tr("noti.title", "Notifications") %>
+                  </span>
+                  <div class="d-flex align-items-center gap-2">
+                    <% if (unreadCount > 0) { %>
+                      <form action="/notifications/read-all" method="POST" class="m-0" id="notiMarkAllReadForm">
+                        <button type="submit" class="btn btn-link btn-sm text-brand-rose text-decoration-none p-0" style="font-size: 0.74rem;">
+                          <%= tr("noti.markAllRead", "Mark all read") %>
+                        </button>
+                      </form>
+                    <% } %>
+                    <button
+                      type="button"
+                      id="closeNotiBoxBtn"
+                      class="item-dismiss-btn"
+                      title="<%= tr('profile.close', 'Close') %>"
+                      aria-label="<%= tr('profile.close', 'Close') %>"
+                    >
+                      <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  class="p-4 text-center small text-secondary <%= notiList.length > 0 ? 'd-none' : '' %>"
+                  id="notiEmptyState"
+                >
+                  <i class="bi bi-bell-slash d-block fs-5 mb-1 opacity-50"></i>
+                  <%= tr("noti.empty", "No notifications yet.") %>
+                </div>
+
+                <% if (notiList.length > 0) { %>
+                  <div class="noti-dropdown-list p-2 d-flex flex-column gap-1" id="notiDropdownList">
+                    <% notiList.forEach((item) => { %>
+                      <%- include('notificationItem', { item, tr }) %>
+                    <% }) %>
+                  </div>
+
+                  <div class="px-3 py-2 text-center editorial-divider-top" id="notiViewAllFooter">
+                    <a
+                      href="/notifications"
+                      id="viewAllNotiLink"
+                      class="small fw-semibold text-brand-rose text-decoration-none d-inline-flex align-items-center gap-1"
+                    >
+                      <span><%= tr("noti.viewAll", "View all notifications") %></span>
+                      <span id="viewAllNotiCount" class="<%= totalNotiCount > notiList.length ? '' : 'd-none' %>">(<%= totalNotiCount %>)</span>
+                      <i class="bi bi-arrow-right-short fs-6" aria-hidden="true"></i>
+                    </a>
+                    <div
+                      id="notiMoreHint"
+                      class="text-secondary <%= totalNotiCount > notiList.length ? '' : 'd-none' %>"
+                      style="font-size: 0.7rem;"
+                    >
+                      +<span id="notiMoreCount"><%= Math.max(totalNotiCount - notiList.length, 0) %></span>
+                      <%= tr("noti.moreInViewAll", "more in View all") %>
+                    </div>
+                  </div>
+                <% } %>
+              </div>
+            </li>
+
+            <!-- User Dropdown (Profile, Setting, Sign out with icons) -->
+            <li class="nav-item dropdown">
+              <button
+                type="button"
+                class="btn btn-light rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2 text-dark fw-semibold dropdown-toggle"
+                data-bs-toggle="dropdown"
+                aria-expanded="false"
+              >
+                <img
+                  src="<%= userAvatarSrc %>"
+                  alt="<%= displayUsername %>"
+                  width="24"
+                  height="24"
+                  class="rounded-circle object-fit-cover"
+                  onerror="this.src='/images/avatar-3.jpg'"
+                />
+                <span><%= displayUsername %></span>
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-4 p-2 mt-2" style="min-width: 190px;">
+                <li>
+                  <a class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" href="/profile/<%= userId %>">
+                    <i class="bi bi-person text-brand-rose"></i>
+                    <span><%= tr("nav.profile", "Profile") %></span>
+                  </a>
+                </li>
+                <li>
+                  <a class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" href="/settings">
+                    <i class="bi bi-gear text-brand-rose"></i>
+                    <span><%= tr("nav.setting", "Setting") %></span>
+                  </a>
+                </li>
+                <li><hr class="dropdown-divider my-1 opacity-25" /></li>
+                <li>
+                  <a class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2 text-danger" href="/auth/logout">
+                    <i class="bi bi-box-arrow-right"></i>
+                    <span><%= tr("nav.signOut", "Sign out") %></span>
+                  </a>
+                </li>
+              </ul>
+            </li>
+          <% } else { %>
+            <li class="nav-item">
+              <a
+                href="/auth/login"
+                class="btn btn-brand-rose rounded-pill px-4 py-2 fw-semibold"
+              >
+                <%= tr("nav.getStarted", "Get started") %>
+              </a>
+            </li>
+          <% } %>
+        </ul>
+      </div>
+    </div>
+  </nav>
+</header>

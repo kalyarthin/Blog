@@ -1,0 +1,240 @@
+<%
+  const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+  const currentUserId = typeof userId !== "undefined" && userId ? Number(userId) : null;
+  const authorId = post.author ? Number(post.author.id) : Number(post.authorId);
+  const isPostOwner = Boolean(currentUserId && authorId === currentUserId);
+  const backUrl = typeof currentUrl !== "undefined" && currentUrl ? currentUrl : "/posts";
+  const followStatus = post.authorFollowStatus || null;
+  const includeReadStory = typeof showReadStory !== "undefined" ? Boolean(showReadStory) : true;
+  const isGuest = !currentUserId;
+  const shareAuthorName = post.author
+    ? (typeof formatName === "function" ? formatName(post.author.username) : post.author.username)
+    : "";
+  const shareAuthorAvatar = post.author && post.author.avatarUrl ? post.author.avatarUrl : "/images/avatar-3.jpg";
+  const rawExcerpt = (post.subtitle || post.content || "").replace(/\s+/g, " ").trim();
+  const shareExcerpt = rawExcerpt.length > 160 ? `${rawExcerpt.slice(0, 157)}...` : rawExcerpt;
+
+  let followText = tr("profile.follow", "Follow");
+  let followIcon = "bi-person-plus";
+  let followActiveClass = "";
+  let followConfirmMsg = tr("modal.followAsk", "Are you sure you want to follow this writer?");
+  if (followStatus === "ACCEPTED") {
+    followText = tr("profile.followingBtn", "Following");
+    followIcon = "bi-person-check-fill text-brand-rose";
+    followActiveClass = "is-active-action";
+    followConfirmMsg = tr("modal.unfollowAsk", "Are you sure you want to cancel or unfollow?");
+  } else if (followStatus === "PENDING") {
+    followText = tr("profile.requested", "Requested");
+    followIcon = "bi-clock";
+    followActiveClass = "is-active-action";
+    followConfirmMsg = tr("modal.unfollowAsk", "Are you sure you want to cancel or unfollow?");
+  }
+%>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 mt-2 editorial-divider-top post-footer-bar">
+  <div class="d-flex flex-wrap align-items-center gap-1">
+  <% if (isGuest) { %>
+    <!-- Guests: Follow / Love / Save / Share require login -->
+    <button type="button" class="post-action-btn" data-require-login>
+      <i class="bi bi-person-plus" aria-hidden="true"></i>
+      <span><%= tr("profile.follow", "Follow") %></span>
+    </button>
+    <button type="button" class="post-action-btn" data-require-login aria-label="<%= tr('post.love', 'Love') %>">
+      <i class="bi bi-heart" aria-hidden="true"></i>
+      <span><%= tr("post.love", "Love") %></span>
+      <span class="post-like-count <%= (post.likesCount || 0) > 0 ? '' : 'd-none' %>"><%= post.likesCount || 0 %></span>
+    </button>
+    <a href="/posts/<%= post.id %>#comments" class="post-action-btn text-decoration-none">
+      <i class="bi bi-chat-dots" aria-hidden="true"></i>
+      <span><%= tr("comment.btn", "Comment") %></span>
+      <span class="post-like-count <%= (post.commentsCount || 0) > 0 ? '' : 'd-none' %>"><%= post.commentsCount || 0 %></span>
+    </a>
+    <button type="button" class="post-action-btn" data-require-login aria-label="<%= tr('post.save', 'Save') %>">
+      <i class="bi bi-bookmark" aria-hidden="true"></i>
+      <span><%= tr("post.save", "Save") %></span>
+    </button>
+    <button type="button" class="post-action-btn" data-require-login>
+      <i class="bi bi-share" aria-hidden="true"></i>
+      <span><%= tr("post.share", "Share") %></span>
+    </button>
+  <% } else { %>
+    <!-- 1. Follow Button (active on all posts including own profile, asks Sure? -> Successful!) -->
+    <form
+      action="/profile/<%= authorId %>/follow"
+      method="POST"
+      class="m-0 d-inline"
+      data-confirm-action
+      data-confirm-message="<%= followConfirmMsg %>"
+    >
+      <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
+      <button type="submit" class="post-action-btn <%= followActiveClass %>">
+        <i class="bi <%= followIcon %>" aria-hidden="true"></i>
+        <span><%= followText %></span>
+      </button>
+    </form>
+
+    <!-- 2. Love Button -->
+    <form action="/posts/<%= post.id %>/like" method="POST" class="m-0 d-inline" data-like-post-form>
+      <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
+      <button
+        type="submit"
+        class="post-action-btn <%= post.isLiked ? 'is-loved' : '' %>"
+        aria-label="<%= tr('post.love', 'Love') %>"
+      >
+        <i class="bi <%= post.isLiked ? 'bi-heart-fill text-brand-rose' : 'bi-heart' %>" data-like-icon aria-hidden="true"></i>
+        <span><%= tr("post.love", "Love") %></span>
+        <span class="post-like-count <%= (post.likesCount || 0) > 0 ? '' : 'd-none' %>" data-like-count><%= post.likesCount || 0 %></span>
+      </button>
+    </form>
+
+    <!-- 2b. Comment Button -->
+    <a href="/posts/<%= post.id %>#comments" class="post-action-btn text-decoration-none">
+      <i class="bi bi-chat-dots" aria-hidden="true"></i>
+      <span><%= tr("comment.btn", "Comment") %></span>
+      <span class="post-like-count <%= (post.commentsCount || 0) > 0 ? '' : 'd-none' %>"><%= post.commentsCount || 0 %></span>
+    </a>
+
+    <!-- 2c. Save Button -->
+    <form action="/posts/<%= post.id %>/save" method="POST" class="m-0 d-inline" data-save-post-form>
+      <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
+      <button
+        type="submit"
+        class="post-action-btn <%= post.isSaved ? 'is-saved' : '' %>"
+        aria-label="<%= post.isSaved ? tr('post.saved', 'Saved') : tr('post.save', 'Save') %>"
+        data-save-label="<%= tr('post.save', 'Save') %>"
+        data-saved-label="<%= tr('post.saved', 'Saved') %>"
+        data-saved-toast="<%= tr('post.savedToast', 'Post saved!') %>"
+        data-unsaved-toast="<%= tr('post.unsavedToast', 'Removed from saved posts.') %>"
+      >
+        <i class="bi <%= post.isSaved ? 'bi-bookmark-fill text-brand-rose' : 'bi-bookmark' %>" data-save-icon aria-hidden="true"></i>
+        <span data-save-text><%= post.isSaved ? tr("post.saved", "Saved") : tr("post.save", "Save") %></span>
+      </button>
+    </form>
+
+    <!-- 3. Share Button (opens Social Apps Share Modal: Instagram, YouTube, Facebook, TikTok, Telegram, WhatsApp, X, Copy Link) -->
+    <button
+      type="button"
+      class="post-action-btn"
+      data-share-post="/posts/<%= post.id %>"
+      data-share-title="<%= post.title %>"
+      data-share-image="<%= post.imageUrl || '' %>"
+      data-share-excerpt="<%= shareExcerpt %>"
+      data-share-author="<%= shareAuthorName %>"
+      data-share-avatar="<%= shareAuthorAvatar %>"
+    >
+      <i class="bi bi-share" data-share-icon aria-hidden="true"></i>
+      <span data-share-text><%= tr("post.share", "Share") %></span>
+    </button>
+
+    <% if (isPostOwner) { %>
+      <!-- 3b. Direct Edit Button for Post Owner -->
+      <a href="/posts/edit/<%= post.id %>" class="post-action-btn text-decoration-none">
+        <i class="bi bi-pencil text-brand-rose" aria-hidden="true"></i>
+        <span><%= tr("post.edit", "Edit") %></span>
+      </a>
+    <% } %>
+  <% } %>
+  </div>
+
+  <div class="d-flex align-items-center gap-2">
+    <% if (includeReadStory) { %>
+      <a href="/posts/<%= post.id %>" class="text-brand-rose fw-semibold text-decoration-none" style="font-size: 0.78rem;">
+        <%= tr("post.readStory", "Read Post") %> <i class="bi bi-arrow-right"></i>
+      </a>
+    <% } %>
+
+    <!-- 4. Three-Dots Menu (Repost, Report, Delete with small icons & Sure? -> Successful!) -->
+    <div class="dropdown d-inline-block">
+      <button
+        type="button"
+        class="post-dots-btn"
+        data-bs-toggle="dropdown"
+        aria-expanded="false"
+        aria-label="<%= tr('post.moreOptions', 'More options') %>"
+        title="<%= tr('post.moreOptions', 'More options') %>"
+      >
+        <i class="bi bi-three-dots" aria-hidden="true"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end border-0 shadow rounded-4 p-1 post-dots-menu">
+        <li>
+          <% if (isGuest) { %>
+            <button type="button" class="dropdown-item rounded-3 py-1 px-2 d-flex align-items-center gap-2 post-menu-item" data-require-login>
+              <i class="bi bi-repeat text-brand-rose" aria-hidden="true"></i>
+              <span><%= tr("post.repost", "Repost") %></span>
+            </button>
+          <% } else { %>
+          <form
+            action="/posts/<%= post.id %>/repost"
+            method="POST"
+            class="m-0"
+            data-confirm-action
+            data-confirm-message="<%= tr('modal.repostAsk', 'Are you sure you want to repost this post to your profile?') %>"
+          >
+            <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
+            <button type="submit" class="dropdown-item rounded-3 py-1 px-2 d-flex align-items-center gap-2 post-menu-item">
+              <i class="bi bi-repeat text-brand-rose" aria-hidden="true"></i>
+              <span><%= tr("post.repost", "Repost") %></span>
+            </button>
+          </form>
+          <% } %>
+        </li>
+        <li>
+          <% if (isGuest) { %>
+            <button type="button" class="dropdown-item rounded-3 py-1 px-2 d-flex align-items-center gap-2 post-menu-item" data-require-login>
+              <i class="bi bi-flag text-warning" aria-hidden="true"></i>
+              <span><%= tr("post.report", "Report") %></span>
+            </button>
+          <% } else { %>
+          <form
+            action="/posts/<%= post.id %>/report"
+            method="POST"
+            class="m-0"
+            data-confirm-action
+            data-confirm-message="<%= tr('modal.reportAsk', 'Are you sure you want to report this post?') %>"
+          >
+            <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
+            <button type="submit" class="dropdown-item rounded-3 py-1 px-2 d-flex align-items-center gap-2 post-menu-item">
+              <i class="bi bi-flag text-warning" aria-hidden="true"></i>
+              <span><%= tr("post.report", "Report") %></span>
+            </button>
+          </form>
+          <% } %>
+        </li>
+        <% if (isPostOwner) { %>
+          <li>
+            <a href="/posts/edit/<%= post.id %>" class="dropdown-item rounded-3 py-1 px-2 d-flex align-items-center gap-2 post-menu-item">
+              <i class="bi bi-pencil text-brand-rose" aria-hidden="true"></i>
+              <span><%= tr("post.edit", "Edit") %></span>
+            </a>
+          </li>
+        <% } %>
+        <li><hr class="dropdown-divider my-1 opacity-25" /></li>
+        <li>
+          <% if (isPostOwner) { %>
+            <form
+              action="/posts/delete/<%= post.id %>"
+              method="POST"
+              class="m-0"
+              data-confirm-delete
+              data-confirm-message="Are you sure you want to delete '<%= post.title %>'?"
+            >
+              <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
+              <button type="submit" class="dropdown-item rounded-3 py-1 px-2 d-flex align-items-center gap-2 text-danger post-menu-item">
+                <i class="bi bi-trash" aria-hidden="true"></i>
+                <span><%= tr("post.delete", "Delete") %></span>
+              </button>
+            </form>
+          <% } else { %>
+            <button
+              type="button"
+              class="dropdown-item rounded-3 py-1 px-2 d-flex align-items-center gap-2 text-danger post-menu-item"
+              data-hide-post-btn="<%= post.id %>"
+            >
+              <i class="bi bi-trash" aria-hidden="true"></i>
+              <span><%= tr("post.delete", "Delete") %></span>
+            </button>
+          <% } %>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>

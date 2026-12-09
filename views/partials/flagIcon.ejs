@@ -1,0 +1,19 @@
+<%
+  const flagCode = typeof code !== "undefined" && code === "my" ? "my" : "en";
+%>
+<% if (flagCode === "my") { %>
+  <svg width="20" height="14" viewBox="0 0 20 14" class="rounded-1 flex-shrink-0 border border-secondary-subtle" aria-hidden="true">
+    <rect width="20" height="4.67" y="0" fill="#FECB00" />
+    <rect width="20" height="4.67" y="4.67" fill="#34B233" />
+    <rect width="20" height="4.67" y="9.33" fill="#EA2839" />
+    <polygon points="10,2.2 11.15,5.6 14.7,5.6 11.85,7.7 12.95,11.1 10,9 7.05,11.1 8.15,7.7 5.3,5.6 8.85,5.6" fill="#FFFFFF" />
+  </svg>
+<% } else { %>
+  <svg width="20" height="14" viewBox="0 0 20 14" class="rounded-1 flex-shrink-0 border border-secondary-subtle" aria-hidden="true">
+    <rect width="20" height="14" fill="#012169" />
+    <path d="M0,0 L20,14 M20,0 L0,14" stroke="#FFFFFF" stroke-width="2.6" />
+    <path d="M0,0 L20,14 M20,0 L0,14" stroke="#C8102E" stroke-width="1.4" />
+    <path d="M10,0 V14 M0,7 H20" stroke="#FFFFFF" stroke-width="4.2" />
+    <path d="M10,0 V14 M0,7 H20" stroke="#C8102E" stroke-width="2.4" />
+  </svg>
+<% } %>

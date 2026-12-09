@@ -1,0 +1,103 @@
+<%
+  const _tr = typeof tr === "function" ? tr : (typeof t === "function" ? t : (_k, fb) => fb || _k);
+  const actorName = item.actor
+    ? (typeof formatName === "function" ? formatName(item.actor.username) : item.actor.username)
+    : "Writer";
+  let actionText = _tr("noti.profileView", "viewed your profile");
+  if (item.type === "FOLLOW_REQUEST") {
+    actionText = _tr("noti.followRequest", "wants to follow you");
+  } else if (item.type === "FOLLOW_ACCEPTED") {
+    actionText = _tr("noti.followAccepted", "accepted your follow");
+  } else if (item.type === "FOLLOW") {
+    actionText = _tr("noti.follow", "followed you");
+  } else if (item.type === "NEW_POST") {
+    actionText = `${_tr("noti.newPost", "new post:")} "${item.postTitle || ""}"`;
+  } else if (item.type === "POST_LIKE") {
+    actionText = `${_tr("noti.postLike", "loved your post:")} "${item.postTitle || ""}"`;
+  } else if (item.type === "POST_SAVE") {
+    actionText = `${_tr("noti.postSave", "saved your post:")} "${item.postTitle || ""}"`;
+  } else if (item.type === "REPOST") {
+    actionText = `${_tr("noti.repost", "reposted your post:")} "${item.postTitle || ""}"`;
+  } else if (item.type === "POST_COMMENT") {
+    actionText = `${_tr("noti.postComment", "commented on your post:")} "${item.postTitle || ""}"`;
+  } else if (item.type === "COMMENT_REPLY") {
+    actionText = `${_tr("noti.commentReply", "replied to your comment:")} "${item.postTitle || ""}"`;
+  } else if (item.type === "COMMENT_REACT") {
+    actionText = `${_tr("noti.commentReact", "reacted to your comment:")} "${item.postTitle || ""}"`;
+  } else if (item.type === "COMMENT_MENTION") {
+    actionText = `${_tr("noti.commentMention", "mentioned you in a comment:")} "${item.postTitle || ""}"`;
+  }
+%>
+<div
+  class="noti-item-row rounded-3 p-2 <%= !item.isRead ? 'noti-item-unread' : '' %>"
+  data-noti-item="<%= item.id %>"
+>
+  <div class="d-flex align-items-start gap-1">
+    <a
+      href="/notifications/<%= item.id %>/open"
+      class="noti-item-link rounded-3 p-1 d-flex align-items-start gap-2 text-wrap text-decoration-none flex-grow-1 min-w-0"
+    >
+      <img
+        src="<%= item.actor && item.actor.avatarUrl ? item.actor.avatarUrl : '/images/avatar-3.jpg' %>"
+        alt="<%= actorName %>"
+        width="34"
+        height="34"
+        class="rounded-circle object-fit-cover flex-shrink-0 mt-1"
+        onerror="this.src='/images/avatar-3.jpg'"
+      />
+      <div class="flex-grow-1 min-w-0 small" style="line-height: 1.38;">
+        <div class="text-dark">
+          <strong><%= actorName %></strong>
+          <span class="text-secondary"> <%= actionText %></span>
+        </div>
+        <time
+          class="text-secondary d-block mt-1"
+          style="font-size: 0.7rem;"
+          datetime="<%= new Date(item.createdAt).toISOString() %>"
+        >
+          <%= new Date(item.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) %>
+        </time>
+      </div>
+      <% if (!item.isRead) { %>
+        <span class="noti-unread-dot mt-2" aria-label="Unread"></span>
+      <% } %>
+    </a>
+
+    <form
+      action="/notifications/<%= item.id %>/delete"
+      method="POST"
+      class="m-0 flex-shrink-0"
+      data-delete-noti-form
+    >
+      <button
+        type="submit"
+        class="item-dismiss-btn"
+        title="<%= _tr('noti.removeItem', 'Remove notification') %>"
+        aria-label="<%= _tr('noti.removeItem', 'Remove notification') %>"
+      >
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </form>
+  </div>
+
+  <% if (item.canRespondFollow && item.actor) { %>
+    <div class="d-flex align-items-center gap-2 mt-2 ps-5">
+      <form action="/follow/respond" method="POST" class="m-0">
+        <input type="hidden" name="actorId" value="<%= item.actor.id %>" />
+        <input type="hidden" name="action" value="accept" />
+        <input type="hidden" name="redirectTo" value="<%= typeof currentUrl !== 'undefined' && currentUrl ? currentUrl : '/' %>" />
+        <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 py-0" style="font-size: 0.75rem;">
+          <%= _tr("noti.acceptBtn", "Accept") %>
+        </button>
+      </form>
+      <form action="/follow/respond" method="POST" class="m-0">
+        <input type="hidden" name="actorId" value="<%= item.actor.id %>" />
+        <input type="hidden" name="action" value="decline" />
+        <input type="hidden" name="redirectTo" value="<%= typeof currentUrl !== 'undefined' && currentUrl ? currentUrl : '/' %>" />
+        <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 py-0 text-secondary" style="font-size: 0.75rem;">
+          <%= _tr("noti.declineBtn", "Decline") %>
+        </button>
+      </form>
+    </div>
+  <% } %>
+</div>

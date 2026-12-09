@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login · BLOG</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      defer
+    ></script>
+    <script src="/js/app.js" defer></script>
+  </head>
+
+  <body class="editorial-body d-flex flex-column min-vh-100">
+    <%- include('../partials/navbar') %>
+
+    <main class="flex-grow-1 d-flex align-items-center py-5">
+      <div class="container editorial-max">
+        <div class="mx-auto bg-white rounded-4 p-4 p-md-5 shadow-sm" style="max-width: 440px;">
+          <%- include('../partials/message') %>
+
+          <% const tr = typeof t === "function" ? t : (_k, fb) => fb || _k; %>
+          <div class="text-center mb-4">
+            <div class="register-avatar-frame mx-auto mb-3">
+              <i class="bi bi-person-fill register-avatar-icon" aria-hidden="true"></i>
+            </div>
+            <h1 class="editorial-serif h2 fw-bold text-dark mb-1"><%= tr("auth.welcomeBack", "Welcome back") %></h1>
+            <p class="small text-secondary mb-0"><%= tr("auth.loginSubtitle", "Sign in with your Gmail to read and publish fashion posts.") %></p>
+          </div>
+
+          <form action="/auth/login" method="POST" autocomplete="off" data-auth-form novalidate>
+            <div class="alert alert-danger border-0 rounded-4 small d-none mb-3" data-form-error role="alert"></div>
+
+            <!-- Email (manual entry, autofill blocked) -->
+            <div class="mb-3">
+              <div class="fb-field">
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  value="<%= typeof formData !== 'undefined' && formData.email ? formData.email : '' %>"
+                  class="form-control fb-field-input"
+                  autocomplete="off"
+                  readonly
+                  data-no-autofill
+                  required
+                  data-gmail-input
+                />
+                <label for="email" class="fb-field-label">
+                  <i class="bi bi-envelope" aria-hidden="true"></i>
+                  <span><%= tr("auth.emailLabel", "Email") %></span>
+                </label>
+              </div>
+              <div class="form-text text-secondary" style="font-size: 0.76rem;">
+                <%= tr("auth.emailHint", "Must include @ and gmail.com") %>
+              </div>
+            </div>
+
+            <!-- Password (autofill blocked + eye-slash toggle) -->
+            <div class="mb-4">
+              <div class="fb-field fb-field-password">
+                <input
+                  type="text"
+                  id="password"
+                  name="password"
+                  value=""
+                  class="form-control fb-field-input fb-password-masked"
+                  minlength="6"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  readonly
+                  data-no-autofill
+                  data-password-masked="true"
+                  required
+                  data-password-input
+                />
+                <label for="password" class="fb-field-label">
+                  <i class="bi bi-lock" aria-hidden="true"></i>
+                  <span><%= tr("auth.passwordLabel", "Password") %></span>
+                </label>
+                <button
+                  type="button"
+                  class="fb-password-toggle"
+                  data-toggle-password
+                  data-target="password"
+                  aria-label="Toggle password visibility"
+                >
+                  <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="form-text text-secondary" style="font-size: 0.76rem;">
+                <%= tr("auth.passwordHint", "Minimum 6 characters") %>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="btn btn-brand-rose w-100 rounded-pill py-2 fw-semibold"
+            >
+              <%= tr("auth.signInBtn", "Sign in") %>
+            </button>
+          </form>
+
+          <!-- Social Login Icons below Sign in button -->
+          <div class="auth-or-divider my-3">
+            <span><%= tr("auth.orContinueWith", "or continue with") %></span>
+          </div>
+
+          <div class="d-flex align-items-center justify-content-center gap-3 mb-4">
+            <a href="/auth/login" class="social-icon-btn" aria-label="Continue with Google" title="Google">
+              <i class="bi bi-google"></i>
+            </a>
+            <a href="/auth/login" class="social-icon-btn" aria-label="Continue with Facebook" title="Facebook">
+              <i class="bi bi-facebook"></i>
+            </a>
+            <a href="/auth/login" class="social-icon-btn" aria-label="Continue with Apple" title="Apple">
+              <i class="bi bi-apple"></i>
+            </a>
+            <a href="/auth/login" class="social-icon-btn" aria-label="Continue with Instagram" title="Instagram">
+              <i class="bi bi-instagram"></i>
+            </a>
+          </div>
+
+          <div class="text-center small text-secondary pt-3 editorial-divider-top">
+            <%= tr("auth.noAccount", "Don't have an account yet?") %>
+            <a href="/auth/register" class="text-brand-rose fw-semibold text-decoration-none">
+              <%= tr("auth.registerHere", "Register here") %>
+            </a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <%- include('../partials/footer') %>
+  </body>
+</html>

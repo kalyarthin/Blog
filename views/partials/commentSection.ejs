@@ -1,0 +1,407 @@
+<%
+  const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+  const currentUserId = typeof userId !== "undefined" && userId ? Number(userId) : null;
+  const isGuest = !currentUserId;
+  const commentList = typeof comments !== "undefined" && Array.isArray(comments) ? comments : [];
+  const totalCommentCount = commentList.reduce((sum, c) => sum + 1 + (Array.isArray(c.replies) ? c.replies.length : 0), 0);
+  const rawMentionUsers = typeof mentionUsers !== "undefined" && Array.isArray(mentionUsers) ? mentionUsers : [];
+  const formattedMentionUsers = rawMentionUsers.map((u) => ({
+    id: u.id,
+    username: typeof formatName === "function" ? formatName(u.username) : u.username,
+    avatarUrl: u.avatarUrl || "/images/avatar-3.jpg",
+  }));
+  const sortedMentionUsers = [...formattedMentionUsers].sort((a, b) => b.username.length - a.username.length);
+
+  const escapeHtml = (str) =>
+    String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const renderWithMentions = (rawText) => {
+    let html = escapeHtml(rawText);
+    if (!html.includes("@") || sortedMentionUsers.length === 0) return html;
+    // Use placeholders so earlier replacements never interfere with later ones
+    const tokens = [];
+    for (const u of sortedMentionUsers) {
+      if (!u.username) continue;
+      const escapedName = escapeHtml(u.username).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(^|[\\s(])(@${escapedName})(?=$|[\\s,.;:!?()\\[\\]])`, "gi");
+      html = html.replace(regex, (_match, prefix, mentionText) => {
+        const idx = tokens.length;
+        tokens.push(`<a href="/profile/${u.id}" class="comment-mention text-decoration-none">${mentionText}</a>`);
+        return `${prefix}__MENTION_TOKEN_${idx}__`;
+      });
+    }
+    return html.replace(/__MENTION_TOKEN_(\d+)__/g, (_m, i) => tokens[Number(i)] || "");
+  };
+%>
+
+<section id="comments" class="mt-4 pt-4 editorial-divider-top">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h2 class="editorial-serif h5 fw-bold text-dark mb-0">
+      <i class="bi bi-chat-dots text-brand-rose me-2"></i><%= tr("comment.title", "Comments") %>
+      <span class="badge rounded-pill badge-fashion-category fw-semibold ms-1" id="postCommentsCountBadge">
+        <%= totalCommentCount %>
+      </span>
+    </h2>
+  </div>
+
+  <!-- Write a new comment -->
+  <% if (isGuest) { %>
+    <button
+      type="button"
+      class="w-100 text-start theme-subtle-box small text-secondary mb-4 border-0"
+      data-require-login
+      style="cursor: pointer;"
+    >
+      <i class="bi bi-chat-left-text me-2 text-brand-rose"></i><%= tr("comment.loginToComment", "Log in to write a comment, reply, or react...") %>
+    </button>
+  <% } else { %>
+    <form action="/posts/<%= post.id %>/comments" method="POST" class="mb-4" id="newCommentForm">
+      <div class="d-flex align-items-start gap-2">
+        <img
+          src="<%= typeof avatarUrl !== 'undefined' && avatarUrl ? avatarUrl : '/images/avatar-3.jpg' %>"
+          alt="<%= username || 'User' %>"
+          width="36"
+          height="36"
+          class="rounded-circle object-fit-cover flex-shrink-0 mt-1"
+          onerror="this.src='/images/avatar-3.jpg'"
+        />
+        <div class="flex-grow-1">
+          <textarea
+            id="commentInput"
+            name="content"
+            rows="2"
+            maxlength="1000"
+            required
+            data-mention-enabled
+            class="form-control rounded-4 mb-2 small"
+            placeholder="<%= tr('comment.placeholder', 'Write a comment... (type @ to mention)') %>"
+          ></textarea>
+          <div class="d-flex justify-content-end">
+            <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 fw-semibold">
+              <i class="bi bi-send me-1"></i><%= tr("comment.submitBtn", "Comment") %>
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  <% } %>
+
+  <!-- Comments & Replies List -->
+  <% if (commentList.length === 0) { %>
+    <p class="small text-secondary text-center py-3 mb-0" id="commentsEmptyState">
+      <%= tr("comment.empty", "No comments yet. Be the first to comment!") %>
+    </p>
+  <% } else { %>
+    <div class="d-flex flex-column gap-3" id="commentsList">
+      <% commentList.forEach((comment) => {
+        const authorName = typeof formatName === "function" ? formatName(comment.author.username) : comment.author.username;
+        const isCommentAuthor = Boolean(currentUserId && comment.authorId === currentUserId);
+      %>
+        <div class="comment-thread" id="comment-<%= comment.id %>" data-comment-id="<%= comment.id %>">
+          <div class="d-flex align-items-start gap-2">
+            <a href="/profile/<%= comment.author.id %>" class="flex-shrink-0">
+              <img
+                src="<%= comment.author.avatarUrl || '/images/avatar-3.jpg' %>"
+                alt="<%= authorName %>"
+                width="34"
+                height="34"
+                class="rounded-circle object-fit-cover mt-1"
+                onerror="this.src='/images/avatar-3.jpg'"
+              />
+            </a>
+            <div class="flex-grow-1 min-w-0">
+              <div class="comment-bubble">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                  <a href="/profile/<%= comment.author.id %>" class="small fw-bold text-dark text-decoration-none">
+                    <%= authorName %>
+                  </a>
+                  <time class="text-secondary" style="font-size: 0.7rem;" datetime="<%= new Date(comment.createdAt).toISOString() %>">
+                    <%= new Date(comment.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) %>
+                  </time>
+                </div>
+                <div class="small text-dark" id="commentText-<%= comment.id %>" style="white-space: pre-line; line-height: 1.45;"><%- renderWithMentions(comment.content) %></div>
+                <% if (isCommentAuthor) { %>
+                  <form
+                    action="/posts/comments/<%= comment.id %>/edit"
+                    method="POST"
+                    class="mt-2 d-none"
+                    id="editCommentForm-<%= comment.id %>"
+                    data-edit-comment-form
+                  >
+                    <input type="hidden" name="redirectTo" value="/posts/<%= post.id %>#comment-<%= comment.id %>" />
+                    <textarea
+                      name="content"
+                      rows="2"
+                      maxlength="1000"
+                      required
+                      data-mention-enabled
+                      class="form-control form-control-sm rounded-3 mb-2"
+                      data-edit-comment-input
+                    ><%= comment.content %></textarea>
+                    <div class="d-flex align-items-center gap-2">
+                      <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 py-0 fw-semibold" style="font-size: 0.74rem;">
+                        <%= tr("post.apply", "Save") %>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-light btn-sm rounded-pill px-3 py-0 text-secondary"
+                        style="font-size: 0.74rem;"
+                        data-edit-comment-cancel="<%= comment.id %>"
+                      >
+                        <%= tr("post.cancel", "Cancel") %>
+                      </button>
+                    </div>
+                  </form>
+                <% } %>
+              </div>
+
+              <!-- Actions under Comment: React + Reply (+ Delete if owner) -->
+              <div class="d-flex align-items-center gap-3 ps-2 mt-1 comment-actions-bar">
+                <% if (isGuest) { %>
+                  <button type="button" class="comment-action-link" data-require-login>
+                    <i class="bi bi-heart"></i>
+                    <span><%= tr("comment.react", "React") %></span>
+                    <span class="comment-react-count <%= comment.reactionsCount > 0 ? '' : 'd-none' %>"><%= comment.reactionsCount %></span>
+                  </button>
+                  <button type="button" class="comment-action-link" data-require-login>
+                    <i class="bi bi-reply"></i>
+                    <span><%= tr("comment.reply", "Reply") %></span>
+                  </button>
+                <% } else { %>
+                  <form
+                    action="/posts/comments/<%= comment.id %>/react"
+                    method="POST"
+                    class="m-0 d-inline"
+                    data-react-comment-form
+                  >
+                    <button
+                      type="submit"
+                      class="comment-action-link <%= comment.isReacted ? 'is-reacted' : '' %>"
+                      data-react-btn
+                    >
+                      <i class="bi <%= comment.isReacted ? 'bi-heart-fill text-brand-rose' : 'bi-heart' %>" data-react-icon></i>
+                      <span><%= tr("comment.react", "React") %></span>
+                      <span class="comment-react-count <%= comment.reactionsCount > 0 ? '' : 'd-none' %>" data-react-count><%= comment.reactionsCount %></span>
+                    </button>
+                  </form>
+
+                  <button
+                    type="button"
+                    class="comment-action-link"
+                    data-reply-trigger
+                    data-thread-id="<%= comment.id %>"
+                    data-mention-name="<%= authorName %>"
+                  >
+                    <i class="bi bi-reply"></i>
+                    <span><%= tr("comment.reply", "Reply") %></span>
+                  </button>
+                <% } %>
+
+                <% if (isCommentAuthor) { %>
+                  <button
+                    type="button"
+                    class="comment-action-link"
+                    data-edit-comment-trigger="<%= comment.id %>"
+                  >
+                    <i class="bi bi-pencil"></i>
+                    <span><%= tr("post.edit", "Edit") %></span>
+                  </button>
+                  <form
+                    action="/posts/comments/<%= comment.id %>/delete"
+                    method="POST"
+                    class="m-0 d-inline"
+                    data-confirm-delete
+                    data-confirm-message="<%= tr('modal.confirmDefault', 'Are you sure you want to delete this comment?') %>"
+                  >
+                    <button type="submit" class="comment-action-link text-danger">
+                      <i class="bi bi-trash"></i>
+                      <span><%= tr("post.delete", "Delete") %></span>
+                    </button>
+                  </form>
+                <% } %>
+              </div>
+
+              <!-- Nested Replies -->
+              <% if (comment.replies && comment.replies.length > 0) { %>
+                <div class="comment-replies-list d-flex flex-column gap-2 mt-2 ps-3">
+                  <% comment.replies.forEach((reply) => {
+                    const replyAuthorName = typeof formatName === "function" ? formatName(reply.author.username) : reply.author.username;
+                    const isReplyAuthor = Boolean(currentUserId && reply.authorId === currentUserId);
+                  %>
+                    <div class="comment-reply-item" id="comment-<%= reply.id %>" data-comment-id="<%= reply.id %>">
+                      <div class="d-flex align-items-start gap-2">
+                        <a href="/profile/<%= reply.author.id %>" class="flex-shrink-0">
+                          <img
+                            src="<%= reply.author.avatarUrl || '/images/avatar-3.jpg' %>"
+                            alt="<%= replyAuthorName %>"
+                            width="28"
+                            height="28"
+                            class="rounded-circle object-fit-cover mt-1"
+                            onerror="this.src='/images/avatar-3.jpg'"
+                          />
+                        </a>
+                        <div class="flex-grow-1 min-w-0">
+                          <div class="comment-bubble comment-bubble-reply">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                              <a href="/profile/<%= reply.author.id %>" class="small fw-bold text-dark text-decoration-none">
+                                <%= replyAuthorName %>
+                              </a>
+                              <time class="text-secondary" style="font-size: 0.68rem;" datetime="<%= new Date(reply.createdAt).toISOString() %>">
+                                <%= new Date(reply.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) %>
+                              </time>
+                            </div>
+                            <div class="small text-dark" id="commentText-<%= reply.id %>" style="white-space: pre-line; line-height: 1.45;"><%- renderWithMentions(reply.content) %></div>
+                            <% if (isReplyAuthor) { %>
+                              <form
+                                action="/posts/comments/<%= reply.id %>/edit"
+                                method="POST"
+                                class="mt-2 d-none"
+                                id="editCommentForm-<%= reply.id %>"
+                                data-edit-comment-form
+                              >
+                                <input type="hidden" name="redirectTo" value="/posts/<%= post.id %>#comment-<%= reply.id %>" />
+                                <textarea
+                                  name="content"
+                                  rows="2"
+                                  maxlength="1000"
+                                  required
+                                  data-mention-enabled
+                                  class="form-control form-control-sm rounded-3 mb-2"
+                                  data-edit-comment-input
+                                ><%= reply.content %></textarea>
+                                <div class="d-flex align-items-center gap-2">
+                                  <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 py-0 fw-semibold" style="font-size: 0.74rem;">
+                                    <%= tr("post.apply", "Save") %>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="btn btn-light btn-sm rounded-pill px-3 py-0 text-secondary"
+                                    style="font-size: 0.74rem;"
+                                    data-edit-comment-cancel="<%= reply.id %>"
+                                  >
+                                    <%= tr("post.cancel", "Cancel") %>
+                                  </button>
+                                </div>
+                              </form>
+                            <% } %>
+                          </div>
+
+                          <!-- Actions under Reply: React + Reply (+ Delete if owner) -->
+                          <div class="d-flex align-items-center gap-3 ps-2 mt-1 comment-actions-bar">
+                            <% if (isGuest) { %>
+                              <button type="button" class="comment-action-link" data-require-login>
+                                <i class="bi bi-heart"></i>
+                                <span><%= tr("comment.react", "React") %></span>
+                                <span class="comment-react-count <%= reply.reactionsCount > 0 ? '' : 'd-none' %>"><%= reply.reactionsCount %></span>
+                              </button>
+                              <button type="button" class="comment-action-link" data-require-login>
+                                <i class="bi bi-reply"></i>
+                                <span><%= tr("comment.reply", "Reply") %></span>
+                              </button>
+                            <% } else { %>
+                              <form
+                                action="/posts/comments/<%= reply.id %>/react"
+                                method="POST"
+                                class="m-0 d-inline"
+                                data-react-comment-form
+                              >
+                                <button
+                                  type="submit"
+                                  class="comment-action-link <%= reply.isReacted ? 'is-reacted' : '' %>"
+                                  data-react-btn
+                                >
+                                  <i class="bi <%= reply.isReacted ? 'bi-heart-fill text-brand-rose' : 'bi-heart' %>" data-react-icon></i>
+                                  <span><%= tr("comment.react", "React") %></span>
+                                  <span class="comment-react-count <%= reply.reactionsCount > 0 ? '' : 'd-none' %>" data-react-count><%= reply.reactionsCount %></span>
+                                </button>
+                              </form>
+
+                              <button
+                                type="button"
+                                class="comment-action-link"
+                                data-reply-trigger
+                                data-thread-id="<%= comment.id %>"
+                                data-mention-name="<%= replyAuthorName %>"
+                              >
+                                <i class="bi bi-reply"></i>
+                                <span><%= tr("comment.reply", "Reply") %></span>
+                              </button>
+                            <% } %>
+
+                            <% if (isReplyAuthor) { %>
+                              <button
+                                type="button"
+                                class="comment-action-link"
+                                data-edit-comment-trigger="<%= reply.id %>"
+                              >
+                                <i class="bi bi-pencil"></i>
+                                <span><%= tr("post.edit", "Edit") %></span>
+                              </button>
+                              <form
+                                action="/posts/comments/<%= reply.id %>/delete"
+                                method="POST"
+                                class="m-0 d-inline"
+                                data-confirm-delete
+                                data-confirm-message="<%= tr('modal.confirmDefault', 'Are you sure you want to delete this reply?') %>"
+                              >
+                                <button type="submit" class="comment-action-link text-danger">
+                                  <i class="bi bi-trash"></i>
+                                  <span><%= tr("post.delete", "Delete") %></span>
+                                </button>
+                              </form>
+                            <% } %>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  <% }) %>
+                </div>
+              <% } %>
+
+              <!-- Inline Reply Form (auto-opens with @Mention when Reply is clicked) -->
+              <% if (!isGuest) { %>
+                <form
+                  action="/posts/<%= post.id %>/comments"
+                  method="POST"
+                  class="mt-2 ps-3 d-none"
+                  id="replyBox-<%= comment.id %>"
+                  data-reply-form
+                >
+                  <input type="hidden" name="parentId" value="<%= comment.id %>" />
+                  <input type="hidden" name="replyToUsername" value="<%= authorName %>" data-reply-to-input />
+                  <div class="d-flex align-items-center gap-2">
+                    <input
+                      type="text"
+                      name="content"
+                      maxlength="1000"
+                      required
+                      data-mention-enabled
+                      class="form-control form-control-sm rounded-pill px-3"
+                      placeholder="<%= tr('comment.replyPlaceholder', 'Write a reply... (type @ to mention)') %>"
+                      data-reply-input
+                    />
+                    <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 flex-shrink-0 fw-semibold">
+                      <%= tr("comment.replyBtn", "Reply") %>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-light btn-sm rounded-pill px-2 text-secondary flex-shrink-0"
+                      data-reply-cancel
+                    >
+                      <i class="bi bi-x-lg"></i>
+                    </button>
+                  </div>
+                </form>
+              <% } %>
+            </div>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+</section>

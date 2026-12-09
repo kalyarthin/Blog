@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %> · BLOG</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      defer
+    ></script>
+    <script src="/js/app.js" defer></script>
+  </head>
+
+  <body class="editorial-body d-flex flex-column min-vh-100">
+    <%- include('../partials/navbar') %>
+
+    <%
+      const displayName = typeof formatName === "function" ? formatName(user.username) : user.username;
+      const canEdit = typeof isOwner !== "undefined" ? isOwner : (typeof userId !== "undefined" && userId === user.id);
+      const fallbackVis = user.introVisibility === "ONLY_ME" ? "ONLY_ME" : "PUBLIC";
+      const fieldPrivacy = typeof privacyMap !== "undefined" && privacyMap
+        ? privacyMap
+        : {
+            bio: fallbackVis,
+            work: fallbackVis,
+            education: fallbackVis,
+            location: fallbackVis,
+            hometown: fallbackVis,
+            relationship: fallbackVis,
+            birthday: fallbackVis,
+            website: fallbackVis,
+            phone: fallbackVis,
+            email: fallbackVis,
+          };
+      const birthdayDisplay = user.birthday
+        ? new Date(`${user.birthday}T00:00:00Z`).toLocaleDateString("en-US", {
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+            timeZone: "UTC",
+          })
+        : "";
+      const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+      const trCat = typeof tCat === "function" ? tCat : (c) => c;
+      const trRel = typeof tRel === "function" ? tRel : (r) => r;
+      const relOptions = typeof relationshipOptions !== "undefined" ? relationshipOptions : ["Single", "In a relationship", "Engaged", "Married", "It's complicated"];
+      const introItems = [
+        { key: "work", icon: "bi-briefcase", label: tr("profile.field.workShort", "Work"), value: user.work },
+        { key: "education", icon: "bi-mortarboard", label: tr("profile.field.education", "Education"), value: user.education },
+        { key: "location", icon: "bi-geo-alt", label: tr("profile.field.locationShort", "Lives in"), value: user.location },
+        { key: "hometown", icon: "bi-house-heart", label: tr("profile.field.hometownShort", "From"), value: user.hometown },
+        { key: "relationship", icon: "bi-heart", label: tr("profile.field.relationshipShort", "Relationship"), value: user.relationship ? trRel(user.relationship) : "" },
+        { key: "birthday", icon: "bi-cake2", label: tr("profile.field.birthday", "Birthday"), value: birthdayDisplay },
+        { key: "website", icon: "bi-globe", label: tr("profile.field.website", "Website"), value: user.website, isLink: true },
+        { key: "phone", icon: "bi-telephone", label: tr("profile.field.phone", "Phone"), value: user.phone },
+      ];
+      const hasAnyOptionalDetail = Boolean(
+        user.bio || user.work || user.education || user.location || user.hometown || user.relationship || user.birthday || user.website || user.phone || user.coverUrl || user.avatarUrl
+      );
+      const hasAnyPublicIntroContent = Boolean(
+        user.bio || introItems.some((item) => item.value) || user.email
+      );
+    %>
+
+    <main class="flex-grow-1 py-4 py-md-5">
+      <div class="container editorial-max">
+        <%- include('../partials/message') %>
+
+        <!-- Two-Column Layout: Left = Cover + Profile Photo + Intro, Right = Share Box + Posts -->
+        <div class="row g-4 align-items-start">
+          <!-- Left Column -->
+          <aside class="col-lg-5 d-flex flex-column gap-4">
+            <!-- Cover Photo + Avatar + Name + Edit Profile -->
+            <section class="bg-white rounded-4 shadow-sm">
+              <!-- Clickable Cover Photo (opens Upload Photo / Choose Cover Photo menu for owner) -->
+              <div class="profile-cover-wrap position-relative rounded-top-4 overflow-hidden">
+                <% if (user.coverUrl) { %>
+                  <img
+                    src="<%= user.coverUrl %>"
+                    alt="<%= displayName %> cover"
+                    referrerpolicy="no-referrer"
+                    class="w-100 h-100 object-fit-cover object-top-center"
+                    onerror="this.classList.add('d-none')"
+                  />
+                <% } %>
+
+                <% if (canEdit) { %>
+                  <div class="dropdown position-absolute bottom-0 end-0 m-2">
+                    <button
+                      type="button"
+                      class="btn btn-light btn-sm rounded-pill px-3 shadow-sm fw-medium dropdown-toggle"
+                      data-bs-toggle="dropdown"
+                      aria-expanded="false"
+                    >
+                      <i class="bi bi-camera me-1"></i><%= tr("profile.coverPhoto", "Cover Photo") %>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end border-0 shadow rounded-4 p-2 mt-1">
+                      <li>
+                        <button type="button" class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" data-trigger-photo-upload="cover">
+                          <i class="bi bi-upload text-brand-rose"></i>
+                          <span><%= tr("posts.uploadPhoto", "Upload Photo") %></span>
+                        </button>
+                      </li>
+                      <li>
+                        <button type="button" class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" data-bs-toggle="collapse" data-bs-target="#chooseCoverPanel">
+                          <i class="bi bi-images text-brand-rose"></i>
+                          <span><%= tr("profile.chooseCover", "Choose Cover Photo") %></span>
+                        </button>
+                      </li>
+                      <% if (user.coverUrl) { %>
+                        <li><hr class="dropdown-divider my-1 opacity-25" /></li>
+                        <li>
+                          <form action="/profile/detail/delete" method="POST" data-confirm-delete data-confirm-message="Are you sure you want to remove your cover photo?">
+                            <input type="hidden" name="field" value="coverUrl" />
+                            <button type="submit" class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2 text-danger">
+                              <i class="bi bi-trash"></i>
+                              <span><%= tr("profile.removeCover", "Remove Cover") %></span>
+                            </button>
+                          </form>
+                        </li>
+                      <% } %>
+                    </ul>
+                  </div>
+                <% } %>
+              </div>
+
+              <!-- Choose Cover Photo Picker (shown only after clicking Cover Photo -> Choose Cover Photo) -->
+              <% if (canEdit) { %>
+                <div class="collapse px-4 pt-3" id="chooseCoverPanel">
+                  <div class="p-3 rounded-4 bg-light">
+                    <div class="small fw-semibold text-dark mb-2"><%= tr("profile.chooseCover", "Choose Cover Photo") %></div>
+                    <div class="row g-2 mb-3">
+                      <% ["/images/featured-luxury.jpg", "/images/featured-streetwear.jpg", "/images/featured-minimalist.jpg", "/images/fashion-hero.jpg"].forEach((presetCover) => { %>
+                        <div class="col-6">
+                          <form action="/profile/photo" method="POST">
+                            <input type="hidden" name="target" value="coverUrl" />
+                            <input type="hidden" name="photoUrl" value="<%= presetCover %>" />
+                            <button type="submit" class="btn p-0 border-0 w-100 rounded-3 overflow-hidden">
+                              <img src="<%= presetCover %>" alt="Preset cover" class="w-100 object-fit-cover object-top-center" style="height: 64px;" />
+                            </button>
+                          </form>
+                        </div>
+                      <% }) %>
+                    </div>
+                    <form action="/profile/photo" method="POST" class="d-flex gap-2">
+                      <input type="hidden" name="target" value="coverUrl" />
+                      <input type="text" name="photoUrl" class="form-control form-control-sm rounded-pill" aria-label="Cover URL" />
+                      <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3"><%= tr("post.apply", "Apply") %></button>
+                    </form>
+                  </div>
+                </div>
+              <% } %>
+
+              <div class="px-4 pb-4">
+                <div class="d-flex align-items-end justify-content-between gap-2 mb-3">
+                  <!-- Clickable Profile Picture (opens Upload Photo / Choose Profile Picture menu for owner) -->
+                  <% if (canEdit) { %>
+                    <div class="dropdown">
+                      <button
+                        type="button"
+                        class="profile-avatar-overlap profile-photo-trigger p-0 border-0 position-relative"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        title="Change profile picture"
+                      >
+                        <img
+                          src="<%= user.avatarUrl || '/images/avatar-3.jpg' %>"
+                          alt="<%= displayName %>"
+                          referrerpolicy="no-referrer"
+                          class="w-100 h-100 rounded-circle object-fit-cover"
+                          onerror="this.src='/images/avatar-3.jpg'"
+                        />
+                        <span class="profile-camera-badge" aria-hidden="true">
+                          <i class="bi bi-camera-fill"></i>
+                        </span>
+                      </button>
+                      <ul class="dropdown-menu border-0 shadow rounded-4 p-2 mt-2">
+                        <li>
+                          <button type="button" class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" data-trigger-photo-upload="avatar">
+                            <i class="bi bi-upload text-brand-rose"></i>
+                            <span><%= tr("posts.uploadPhoto", "Upload Photo") %></span>
+                          </button>
+                        </li>
+                        <li>
+                          <button type="button" class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" data-bs-toggle="collapse" data-bs-target="#chooseAvatarPanel">
+                            <i class="bi bi-person-square text-brand-rose"></i>
+                            <span><%= tr("profile.chooseAvatar", "Choose Profile Picture") %></span>
+                          </button>
+                        </li>
+                        <% if (user.avatarUrl) { %>
+                          <li><hr class="dropdown-divider my-1 opacity-25" /></li>
+                          <li>
+                            <form action="/profile/detail/delete" method="POST" data-confirm-delete data-confirm-message="Are you sure you want to remove your profile picture?">
+                              <input type="hidden" name="field" value="avatarUrl" />
+                              <button type="submit" class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2 text-danger">
+                                <i class="bi bi-trash"></i>
+                                <span><%= tr("profile.removeAvatar", "Remove Picture") %></span>
+                              </button>
+                            </form>
+                          </li>
+                        <% } %>
+                      </ul>
+                    </div>
+                  <% } else { %>
+                    <div class="profile-avatar-overlap position-relative">
+                      <img
+                        src="<%= user.avatarUrl || '/images/avatar-3.jpg' %>"
+                        alt="<%= displayName %>"
+                        referrerpolicy="no-referrer"
+                        class="w-100 h-100 rounded-circle object-fit-cover"
+                        onerror="this.src='/images/avatar-3.jpg'"
+                      />
+                    </div>
+                  <% } %>
+
+                  <%
+                    const fSummary = typeof followSummary !== "undefined" && followSummary
+                      ? followSummary
+                      : { followersCount: 0, followingCount: 0, isFollowing: false, outgoingStatus: null, incomingStatus: null, isMutual: false };
+                    const outStatus = fSummary.outgoingStatus;
+                    const inStatus = fSummary.incomingStatus;
+                    let followLabel = tr("profile.follow", "Follow");
+                    let followIcon = "bi-person-plus-fill";
+                    let followBtnClass = "btn-brand-rose";
+                    let headerFollowAsk = tr("modal.followAsk", "Are you sure you want to follow this writer?");
+                    if (outStatus === "ACCEPTED") {
+                      followLabel = tr("profile.followingBtn", "Following");
+                      followIcon = "bi-person-check-fill text-brand-rose";
+                      followBtnClass = "btn-light text-dark";
+                      headerFollowAsk = tr("modal.unfollowAsk", "Are you sure you want to cancel or unfollow?");
+                    } else if (outStatus === "PENDING") {
+                      followLabel = tr("profile.requested", "Requested");
+                      followIcon = "bi-clock";
+                      followBtnClass = "btn-outline-secondary";
+                      headerFollowAsk = tr("modal.unfollowAsk", "Are you sure you want to cancel or unfollow?");
+                    } else if (!canEdit && inStatus === "ACCEPTED") {
+                      followLabel = tr("profile.followBack", "Follow Back");
+                    }
+                  %>
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <% if (typeof userId !== "undefined" && userId) { %>
+                      <form
+                        action="/profile/<%= user.id %>/follow"
+                        method="POST"
+                        class="m-0"
+                        data-confirm-action
+                        data-confirm-message="<%= headerFollowAsk %>"
+                      >
+                        <button
+                          type="submit"
+                          id="followToggleBtn"
+                          class="btn btn-sm rounded-pill px-3 py-2 fw-semibold <%= followBtnClass %>"
+                        >
+                          <i class="bi <%= followIcon %> me-1"></i><%= followLabel %>
+                        </button>
+                      </form>
+                    <% } else { %>
+                      <button
+                        type="button"
+                        class="btn btn-sm rounded-pill px-3 py-2 fw-semibold btn-brand-rose"
+                        data-require-login
+                      >
+                        <i class="bi bi-person-plus me-1"></i><%= tr("profile.follow", "Follow") %>
+                      </button>
+                    <% } %>
+
+                    <% if (canEdit) { %>
+                      <button
+                        type="button"
+                        class="btn btn-outline-brand-rose btn-sm rounded-pill px-3 py-2 fw-semibold"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#editProfilePanel"
+                        aria-expanded="false"
+                        aria-controls="editProfilePanel"
+                      >
+                        <i class="bi bi-pencil me-1"></i><%= tr("profile.editProfile", "Edit Profile") %>
+                      </button>
+                    <% } else { %>
+                      <a href="/posts" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3 py-2 fw-semibold">
+                        <%= tr("profile.readAllPosts", "Read All Posts") %>
+                      </a>
+                    <% } %>
+                  </div>
+                </div>
+
+                <% if (!canEdit && typeof userId !== "undefined" && userId && typeof followSummary !== "undefined" && followSummary && followSummary.incomingStatus === "PENDING") { %>
+                  <div class="theme-subtle-box mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span class="small text-dark">
+                      <strong><%= displayName %></strong> <%= tr("profile.incomingFollowAsk", "wants to follow you") %>
+                    </span>
+                    <div class="d-flex align-items-center gap-2">
+                      <form action="/follow/respond" method="POST" class="m-0">
+                        <input type="hidden" name="actorId" value="<%= user.id %>" />
+                        <input type="hidden" name="action" value="accept" />
+                        <input type="hidden" name="redirectTo" value="/profile/<%= user.id %>" />
+                        <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3">
+                          <%= tr("noti.acceptBtn", "Accept") %>
+                        </button>
+                      </form>
+                      <form action="/follow/respond" method="POST" class="m-0">
+                        <input type="hidden" name="actorId" value="<%= user.id %>" />
+                        <input type="hidden" name="action" value="decline" />
+                        <input type="hidden" name="redirectTo" value="/profile/<%= user.id %>" />
+                        <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 text-secondary">
+                          <%= tr("noti.declineBtn", "Decline") %>
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                <% } %>
+
+                <!-- Hidden File Inputs & Auto-Submit Photo Form (triggered only via Upload Photo menu) -->
+                <% if (canEdit) { %>
+                  <input type="file" id="hiddenAvatarFileInput" accept="image/*" class="d-none" data-hidden-photo-input="avatar" />
+                  <input type="file" id="hiddenCoverFileInput" accept="image/*" class="d-none" data-hidden-photo-input="cover" />
+                  <form action="/profile/photo" method="POST" id="autoPhotoSubmitForm" class="d-none">
+                    <input type="hidden" name="target" id="autoPhotoTarget" value="" />
+                    <input type="hidden" name="photoUrl" id="autoPhotoUrl" value="" />
+                  </form>
+
+                  <!-- Choose Profile Picture Picker (shown only after clicking Profile Picture -> Choose Profile Picture) -->
+                  <div class="collapse mb-3" id="chooseAvatarPanel">
+                    <div class="p-3 rounded-4 bg-light">
+                      <div class="small fw-semibold text-dark mb-2"><%= tr("profile.chooseAvatar", "Choose Profile Picture") %></div>
+                      <div class="d-flex flex-wrap gap-2 mb-3">
+                        <% ["/images/avatar-1.jpg", "/images/avatar-2.jpg", "/images/avatar-3.jpg", "/images/avatar-4.jpg"].forEach((presetAvatar) => { %>
+                          <form action="/profile/photo" method="POST">
+                            <input type="hidden" name="target" value="avatarUrl" />
+                            <input type="hidden" name="photoUrl" value="<%= presetAvatar %>" />
+                            <button type="submit" class="btn p-0 border-0 rounded-circle overflow-hidden" style="width: 52px; height: 52px;">
+                              <img src="<%= presetAvatar %>" alt="Preset avatar" class="w-100 h-100 object-fit-cover" />
+                            </button>
+                          </form>
+                        <% }) %>
+                      </div>
+                      <form action="/profile/photo" method="POST" class="d-flex gap-2">
+                        <input type="hidden" name="target" value="avatarUrl" />
+                        <input type="text" name="photoUrl" class="form-control form-control-sm rounded-pill" aria-label="Profile image URL" />
+                        <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3"><%= tr("post.apply", "Apply") %></button>
+                      </form>
+                    </div>
+                  </div>
+                <% } %>
+
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <h1 class="editorial-serif h3 fw-bold text-dark mb-0">
+                    <%= displayName %>
+                  </h1>
+                  <% if (!canEdit && typeof followSummary !== "undefined" && followSummary && followSummary.isMutual) { %>
+                    <span class="badge rounded-pill badge-fashion-category fw-normal" style="font-size: 0.72rem;">
+                      <i class="bi bi-people-fill me-1"></i><%= tr("profile.mutualFollow", "Mutual Follow") %>
+                    </span>
+                  <% } %>
+                </div>
+                <% if ((canEdit || fieldPrivacy.bio === "PUBLIC") && user.bio) { %>
+                  <p class="small text-dark mb-2"><%= user.bio %></p>
+                <% } %>
+                <%
+                  const followStats = typeof followSummary !== "undefined" && followSummary
+                    ? followSummary
+                    : { followersCount: 0, followingCount: 0 };
+                %>
+                <p class="small text-secondary mb-0">
+                  <strong><%= posts.length %></strong> <%= posts.length === 1 ? tr("profile.storySingular", "post") : tr("profile.storyPlural", "posts") %>
+                  &middot; <strong><%= followStats.followersCount %></strong> <%= tr("profile.followers", "followers") %>
+                  &middot; <strong><%= followStats.followingCount %></strong> <%= tr("profile.following", "following") %>
+                  <% if ((canEdit || fieldPrivacy.location === "PUBLIC") && user.location) { %>
+                    &middot; <i class="bi bi-geo-alt me-1"></i><%= user.location %>
+                  <% } %>
+                  <% if (user.createdAt) { %>
+                    &middot; <%= tr("profile.joined", "Joined") %> <%= new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) %>
+                  <% } %>
+                </p>
+              </div>
+            </section>
+
+            <!-- Collapsible Edit Profile Panel (Clean single-column vertical stack, Owner only) -->
+            <% if (canEdit) { %>
+              <section class="collapse" id="editProfilePanel">
+                <div class="bg-white rounded-4 p-4 shadow-sm">
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-3 editorial-divider-bottom">
+                    <div>
+                      <h2 class="editorial-serif h5 fw-bold text-dark mb-0"><%= tr("profile.editDetailsTitle", "Edit Profile Details") %></h2>
+                      <p class="small text-secondary mb-0"><%= tr("profile.editDetailsHint", "Optional fields—add, edit, or delete anytime.") %></p>
+                    </div>
+                    <% if (hasAnyOptionalDetail) { %>
+                      <form action="/profile/detail/delete" method="POST" data-confirm-delete data-confirm-message="Are you sure you want to delete all optional profile details?">
+                        <input type="hidden" name="field" value="all" />
+                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                          <i class="bi bi-trash me-1"></i><%= tr("profile.clearAll", "Clear All") %>
+                        </button>
+                      </form>
+                    <% } %>
+                  </div>
+
+                  <form action="/profile/update" method="POST" autocomplete="off">
+                    <div class="d-flex flex-column gap-3">
+                      <div>
+                        <label for="profileUsername" class="form-label small fw-medium text-dark">
+                          <%= tr("auth.nameLabel", "Name") %> <span class="text-danger">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          id="profileUsername"
+                          name="username"
+                          value="<%= displayName %>"
+                          class="form-control rounded-3"
+                          minlength="2"
+                          required
+                        />
+                      </div>
+
+                      <%
+                        const isUploadedCover = Boolean(user.coverUrl && user.coverUrl.startsWith("data:"));
+                      %>
+                      <div>
+                        <label for="editProfileCoverUrl" class="form-label small fw-medium text-dark">
+                          <%= tr("profile.coverUrl", "Cover Photo URL") %>
+                        </label>
+                        <input type="hidden" name="coverUrlModified" value="false" data-url-modified="cover" />
+                        <input
+                          type="text"
+                          id="editProfileCoverUrl"
+                          name="coverUrl"
+                          value="<%= !isUploadedCover && user.coverUrl ? user.coverUrl : '' %>"
+                          class="form-control rounded-3"
+                          data-edit-profile-img="cover"
+                        />
+                        <div class="form-text text-secondary" style="font-size: 0.75rem;">
+                          <% if (isUploadedCover) { %>
+                            <%= tr("profile.uploadedCoverHint", "Currently using an uploaded cover. Paste any website image URL to switch to a link.") %>
+                          <% } else { %>
+                            <%= tr("profile.coverUrlHint", "Paste a direct image URL (or use Upload Photo by clicking your cover photo)") %>
+                          <% } %>
+                        </div>
+                        <div class="text-danger small mt-1 d-none" id="editCoverError" style="font-size: 0.76rem;"></div>
+                        <div class="mt-2 <%= user.coverUrl ? '' : 'd-none' %>" id="editCoverPreviewWrap">
+                          <img
+                            id="editCoverPreview"
+                            src="<%= user.coverUrl || '' %>"
+                            alt="Cover photo preview"
+                            referrerpolicy="no-referrer"
+                            class="img-fluid rounded-3 w-100 object-fit-cover object-top-center"
+                            style="max-height: 140px;"
+                          />
+                        </div>
+                      </div>
+
+                      <%
+                        const editDetailRows = [
+                          { key: "bio", id: "profileBio", label: tr("profile.field.bio", "Bio"), type: "textarea", value: user.bio || "" },
+                          { key: "work", id: "profileWork", label: tr("profile.field.work", "Work / Fashion Role"), type: "text", value: user.work || "" },
+                          { key: "education", id: "profileEducation", label: tr("profile.field.education", "Education"), type: "text", value: user.education || "" },
+                          { key: "location", id: "profileLocation", label: tr("profile.field.location", "Lives in (City)"), type: "text", value: user.location || "" },
+                          { key: "hometown", id: "profileHometown", label: tr("profile.field.hometown", "Hometown"), type: "text", value: user.hometown || "" },
+                          { key: "relationship", id: "profileRelationship", label: tr("profile.field.relationship", "Relationship Status"), type: "select", value: user.relationship || "" },
+                          { key: "birthday", id: "profileBirthday", label: tr("profile.field.birthday", "Birthday"), type: "date", value: user.birthday || "" },
+                          { key: "phone", id: "profilePhone", label: tr("profile.field.phone", "Phone"), type: "text", value: user.phone || "" },
+                          { key: "website", id: "profileWebsite", label: tr("profile.field.website", "Website"), type: "text", value: user.website || "" },
+                        ];
+                      %>
+                      <% editDetailRows.forEach((row) => { %>
+                        <div>
+                          <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <label for="<%= row.id %>" class="form-label small fw-medium text-dark mb-0"><%= row.label %></label>
+                            <div class="d-inline-flex align-items-center gap-1">
+                              <i class="bi bi-pencil text-brand-rose" style="font-size: 0.72rem;" title="Privacy for <%= row.label %>"></i>
+                              <select
+                                name="privacy_<%= row.key %>"
+                                class="form-select form-select-sm rounded-pill border-secondary-subtle py-0 px-2"
+                                style="width: auto; font-size: 0.74rem;"
+                                aria-label="Privacy for <%= row.label %>"
+                              >
+                                <option value="PUBLIC" <%= fieldPrivacy[row.key] === 'PUBLIC' ? 'selected' : '' %>><%= tr("post.public", "Public") %></option>
+                                <option value="ONLY_ME" <%= fieldPrivacy[row.key] === 'ONLY_ME' ? 'selected' : '' %>><%= tr("post.onlyMe", "Only Me") %></option>
+                              </select>
+                            </div>
+                          </div>
+                          <% if (row.type === "textarea") { %>
+                            <textarea
+                              id="<%= row.id %>"
+                              name="<%= row.key %>"
+                              rows="2"
+                              maxlength="300"
+                              class="form-control rounded-3"
+                            ><%= row.value %></textarea>
+                          <% } else if (row.type === "select") { %>
+                            <select id="<%= row.id %>" name="<%= row.key %>" class="form-select rounded-3">
+                              <option value="" <%= !row.value ? 'selected' : '' %>><%= tr("profile.notSpecified", "Not specified") %></option>
+                              <% relOptions.forEach((opt) => { %>
+                                <option value="<%= opt %>" <%= row.value === opt ? 'selected' : '' %>>
+                                  <%= trRel(opt) %>
+                                </option>
+                              <% }) %>
+                            </select>
+                          <% } else { %>
+                            <input
+                              type="<%= row.type %>"
+                              id="<%= row.id %>"
+                              name="<%= row.key %>"
+                              value="<%= row.value %>"
+                              class="form-control rounded-3"
+                            />
+                          <% } %>
+                        </div>
+                      <% }) %>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 mt-4">
+                      <button type="submit" class="btn btn-brand-rose rounded-pill px-4 py-2 fw-semibold">
+                        <%= tr("profile.saveProfile", "Save Profile") %>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-light rounded-pill px-4 py-2 text-secondary"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#editProfilePanel"
+                      >
+                        <%= tr("profile.close", "Close") %>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </section>
+            <% } %>
+
+            <!-- Intro / About Card -->
+            <section class="bg-white rounded-4 p-4 shadow-sm">
+              <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 class="editorial-serif h4 fw-bold text-dark mb-0"><%= tr("profile.introTitle", "Intro") %></h2>
+                <% if (canEdit) { %>
+                  <button
+                    type="button"
+                    class="btn btn-link btn-sm text-brand-rose text-decoration-none p-0 fw-semibold"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#editProfilePanel"
+                  >
+                    <%= tr("profile.editDetailsLink", "Edit details") %>
+                  </button>
+                <% } %>
+              </div>
+
+              <% if (!canEdit && !hasAnyPublicIntroContent) { %>
+                <p class="small text-secondary mb-0">
+                  <i class="bi bi-lock me-1"></i><%= tr("profile.introPrivate", "Intro details are private (Only Me).") %>
+                </p>
+              <% } else { %>
+                <% if (user.bio) { %>
+                  <div class="d-flex align-items-start justify-content-between gap-2 pb-3 mb-3 editorial-divider-bottom small">
+                    <div class="min-w-0">
+                      <div class="text-dark"><%= user.bio %></div>
+                      <% if (canEdit) { %>
+                        <span class="badge rounded-pill badge-fashion-category fw-normal mt-1" style="font-size: 0.68rem;">
+                          <i class="bi <%= fieldPrivacy.bio === 'ONLY_ME' ? 'bi-lock-fill' : 'bi-globe2' %> me-1"></i>
+                          <%= fieldPrivacy.bio === 'ONLY_ME' ? tr("post.onlyMe", "Only Me") : tr("post.public", "Public") %>
+                        </span>
+                      <% } %>
+                    </div>
+                    <% if (canEdit) { %>
+                      <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <%- include('../partials/detailPrivacyMenu', { fieldKey: 'bio', fieldLabel: tr("profile.field.bio", "Bio"), currentVis: fieldPrivacy.bio }) %>
+                        <form action="/profile/detail/delete" method="POST" data-confirm-delete data-confirm-message="Are you sure you want to delete your bio?">
+                          <input type="hidden" name="field" value="bio" />
+                          <button type="submit" class="btn btn-sm border-0 p-0 text-secondary" title="Delete bio" aria-label="Delete bio">
+                            <i class="bi bi-trash"></i>
+                          </button>
+                        </form>
+                      </div>
+                    <% } %>
+                  </div>
+                <% } %>
+
+                <ul class="list-unstyled d-flex flex-column gap-3 small mb-0">
+                  <% introItems.forEach((item) => { %>
+                    <% if (item.value) { %>
+                      <li class="d-flex align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-start gap-2 min-w-0">
+                          <i class="bi <%= item.icon %> text-brand-rose mt-1"></i>
+                          <div class="min-w-0">
+                            <div class="text-truncate">
+                              <span class="text-secondary"><%= item.label %>:</span>
+                              <% if (item.isLink) { %>
+                                <a href="<%= item.value %>" target="_blank" rel="noopener noreferrer" class="fw-medium text-brand-rose text-decoration-none">
+                                  <%= item.value %>
+                                </a>
+                              <% } else { %>
+                                <span class="fw-medium text-dark"><%= item.value %></span>
+                              <% } %>
+                            </div>
+                            <% if (canEdit) { %>
+                              <span class="badge rounded-pill badge-fashion-category fw-normal mt-1" style="font-size: 0.68rem;">
+                                <i class="bi <%= fieldPrivacy[item.key] === 'ONLY_ME' ? 'bi-lock-fill' : 'bi-globe2' %> me-1"></i>
+                                <%= fieldPrivacy[item.key] === 'ONLY_ME' ? tr("post.onlyMe", "Only Me") : tr("post.public", "Public") %>
+                              </span>
+                            <% } %>
+                          </div>
+                        </div>
+                        <% if (canEdit) { %>
+                          <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <%- include('../partials/detailPrivacyMenu', { fieldKey: item.key, fieldLabel: item.label, currentVis: fieldPrivacy[item.key] }) %>
+                            <form action="/profile/detail/delete" method="POST" class="flex-shrink-0" data-confirm-delete data-confirm-message="Are you sure you want to delete '<%= item.label %>'?">
+                              <input type="hidden" name="field" value="<%= item.key %>" />
+                              <button type="submit" class="btn btn-sm border-0 p-0 text-secondary" title="Delete <%= item.label %>" aria-label="Delete <%= item.label %>">
+                                <i class="bi bi-trash"></i>
+                              </button>
+                            </form>
+                          </div>
+                        <% } %>
+                      </li>
+                    <% } %>
+                  <% }) %>
+
+                  <% if (user.email) { %>
+                    <li class="d-flex align-items-center justify-content-between gap-2">
+                      <div class="d-flex align-items-start gap-2 min-w-0">
+                        <i class="bi bi-envelope text-brand-rose mt-1"></i>
+                        <div class="min-w-0">
+                          <div class="text-truncate">
+                            <span class="text-secondary"><%= tr("profile.field.email", "Email") %>:</span>
+                            <span class="fw-medium text-dark"><%= user.email %></span>
+                          </div>
+                          <% if (canEdit) { %>
+                            <span class="badge rounded-pill badge-fashion-category fw-normal mt-1" style="font-size: 0.68rem;">
+                              <i class="bi <%= fieldPrivacy.email === 'ONLY_ME' ? 'bi-lock-fill' : 'bi-globe2' %> me-1"></i>
+                              <%= fieldPrivacy.email === 'ONLY_ME' ? tr("post.onlyMe", "Only Me") : tr("post.public", "Public") %>
+                            </span>
+                          <% } %>
+                        </div>
+                      </div>
+                      <% if (canEdit) { %>
+                        <%- include('../partials/detailPrivacyMenu', { fieldKey: 'email', fieldLabel: tr("profile.field.email", "Email"), currentVis: fieldPrivacy.email }) %>
+                      <% } %>
+                    </li>
+                  <% } %>
+
+                  <% if (user.createdAt) { %>
+                    <li class="d-flex align-items-start gap-2">
+                      <i class="bi bi-calendar3 text-brand-rose mt-1"></i>
+                      <div>
+                        <span class="text-secondary"><%= tr("profile.joined", "Joined") %></span>
+                        <span class="fw-medium text-dark">
+                          <%= new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) %>
+                        </span>
+                      </div>
+                    </li>
+                  <% } %>
+                </ul>
+              <% } %>
+            </section>
+
+            <!-- Profile Views List Card (Owner only, TikTok-style mutual visibility) -->
+            <% if (canEdit) { %>
+              <%
+                const viewersList = typeof profileViewers !== "undefined" && Array.isArray(profileViewers) ? profileViewers : [];
+                const isViewsOn = Boolean(user.profileViewsEnabled);
+              %>
+              <section class="bg-white rounded-4 p-4 shadow-sm" id="profileViewsCard">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <h2 class="editorial-serif h5 fw-bold text-dark mb-0">
+                      <i class="bi bi-eye text-brand-rose me-1"></i><%= tr("profile.viewsTitle", "Profile Views") %>
+                    </h2>
+                    <% if (isViewsOn && viewersList.length > 0) { %>
+                      <span class="badge rounded-pill badge-fashion-category fw-semibold" id="profileViewsCountBadge">
+                        <%= viewersList.length %>
+                      </span>
+                    <% } %>
+                  </div>
+                  <a
+                    href="/settings"
+                    class="btn btn-sm border-0 p-1 text-secondary"
+                    title="<%= tr('nav.setting', 'Setting') %>"
+                    aria-label="<%= tr('nav.setting', 'Setting') %>"
+                  >
+                    <i class="bi bi-gear"></i>
+                  </a>
+                </div>
+
+                <% if (!isViewsOn) { %>
+                  <p class="small text-secondary mb-3" style="line-height: 1.5;">
+                    <i class="bi bi-eye-slash me-1"></i><%= tr("profile.viewsOffNotice", "Profile view history is turned off.") %>
+                  </p>
+                  <a href="/settings" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3">
+                    <%= tr("profile.viewsTurnOnBtn", "Manage in Setting") %>
+                  </a>
+                <% } else if (viewersList.length === 0) { %>
+                  <p class="small text-secondary mb-0" id="profileViewsEmptyDynamic">
+                    <%= tr("profile.viewsEmpty", "No one has viewed your profile yet.") %>
+                  </p>
+                <% } else { %>
+                  <p class="small text-secondary mb-3" id="profileViewsSubtitle"><%= tr("profile.viewsSubtitle", "People who recently visited your profile") %></p>
+                  <p class="small text-secondary mb-0 d-none" id="profileViewsEmptyDynamic">
+                    <%= tr("profile.viewsEmpty", "No one has viewed your profile yet.") %>
+                  </p>
+                  <ul class="list-unstyled d-flex flex-column gap-2 mb-0" id="profileViewersList">
+                    <% viewersList.forEach((entry) => { %>
+                      <li
+                        class="d-flex align-items-center justify-content-between gap-2 py-1"
+                        data-profile-viewer-item="<%= entry.viewer.id %>"
+                      >
+                        <a
+                          href="/profile/<%= entry.viewer.id %>"
+                          class="d-inline-flex align-items-center gap-2 text-decoration-none text-dark min-w-0"
+                        >
+                          <img
+                            src="<%= entry.viewer.avatarUrl || '/images/avatar-3.jpg' %>"
+                            alt="<%= entry.viewer.username %>"
+                            width="32"
+                            height="32"
+                            class="rounded-circle object-fit-cover flex-shrink-0"
+                            onerror="this.src='/images/avatar-3.jpg'"
+                          />
+                          <span class="small fw-semibold text-truncate">
+                            <%= typeof formatName === 'function' ? formatName(entry.viewer.username) : entry.viewer.username %>
+                          </span>
+                        </a>
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                          <time class="text-secondary" style="font-size: 0.72rem;" datetime="<%= new Date(entry.viewedAt).toISOString() %>">
+                            <%= new Date(entry.viewedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) %>
+                          </time>
+                          <form
+                            action="/profile/views/<%= entry.viewer.id %>/delete"
+                            method="POST"
+                            class="m-0"
+                            data-delete-profile-view-form
+                          >
+                            <button
+                              type="submit"
+                              class="item-dismiss-btn"
+                              title="<%= tr('profile.removeViewer', 'Remove viewer') %>"
+                              aria-label="<%= tr('profile.removeViewer', 'Remove viewer') %>"
+                            >
+                              <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
+                          </form>
+                        </div>
+                      </li>
+                    <% }) %>
+                  </ul>
+                <% } %>
+              </section>
+            <% } %>
+          </aside>
+
+          <!-- Right Column: Share Box + Posts by User -->
+          <section class="col-lg-7">
+            <% if (canEdit) { %>
+              <div class="bg-white rounded-4 p-3 px-4 shadow-sm mb-4 d-flex align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                  <img
+                    src="<%= user.avatarUrl || '/images/avatar-3.jpg' %>"
+                    alt="<%= displayName %>"
+                    referrerpolicy="no-referrer"
+                    width="38"
+                    height="38"
+                    class="rounded-circle object-fit-cover flex-shrink-0"
+                    onerror="this.src='/images/avatar-3.jpg'"
+                  />
+                  <span class="small text-secondary text-truncate"><%= tr("profile.sharePrompt", "Share a new post,") %> <%= displayName %></span>
+                </div>
+                <a href="/posts/new" class="btn btn-brand-rose btn-sm rounded-pill px-3 fw-semibold flex-shrink-0">
+                  <%= tr("nav.createPost", "Create Post") %>
+                </a>
+              </div>
+            <% } %>
+
+            <% if (!posts || posts.length === 0) { %>
+              <div class="bg-white rounded-4 p-5 text-center shadow-sm">
+                <h2 class="editorial-serif h4 fw-bold text-dark mb-2"><%= tr("profile.noPostsTitle", "No posts published yet") %></h2>
+                <p class="small text-secondary mb-3">
+                  <%= canEdit ? tr("profile.noPostsOwner", "Write your first post to share it on your profile.") : tr("profile.noPostsGuest", "This writer hasn't published any posts yet.") %>
+                </p>
+                <% if (canEdit) { %>
+                  <a href="/posts/new" class="btn btn-brand-rose btn-sm rounded-pill px-4 py-2 fw-semibold">
+                    <%= tr("home.createFirstPost", "Create First Post") %>
+                  </a>
+                <% } %>
+              </div>
+            <% } else { %>
+              <div class="d-flex flex-column gap-3">
+                <% posts.forEach((post) => { %>
+                  <article class="bg-white rounded-4 p-4 shadow-sm" data-post-card="<%= post.id %>">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                      <div class="d-flex align-items-center gap-2">
+                        <a
+                          href="/posts?category=<%= encodeURIComponent(post.category) %>"
+                          class="badge rounded-pill badge-fashion-category text-decoration-none px-3 py-2 fw-medium"
+                        >
+                          <%= trCat(post.category) %>
+                        </a>
+                        <span class="badge rounded-pill bg-light text-secondary fw-normal px-2 py-1" style="font-size: 0.72rem;">
+                          <i class="bi <%= post.visibility === 'ONLY_ME' ? 'bi-lock-fill' : 'bi-globe2' %> me-1"></i>
+                          <%= post.visibility === 'ONLY_ME' ? tr("post.onlyMe", "Only Me") : tr("post.public", "Public") %>
+                        </span>
+                      </div>
+
+                      <div class="d-flex flex-wrap align-items-center gap-2 small text-secondary">
+                        <time datetime="<%= post.createdAt.toISOString() %>">
+                          <i class="bi bi-calendar3 me-1"></i><%= post.createdAt.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %>
+                        </time>
+                        <span>&middot;</span>
+                        <span>
+                          <i class="bi bi-clock me-1"></i><%= post.readTime || 2 %> <%= tr("post.minRead", "min read") %>
+                        </span>
+                      </div>
+                    </div>
+
+                    <% if (post.imageUrl) { %>
+                      <a href="/posts/<%= post.id %>" class="d-block mb-3">
+                        <img
+                          src="<%= post.imageUrl %>"
+                          alt="<%= post.title %>"
+                          referrerpolicy="no-referrer"
+                          class="img-fluid rounded-3 w-100 post-full-img"
+                          onerror="this.parentElement.classList.add('d-none')"
+                        />
+                      </a>
+                    <% } %>
+
+                    <h2 class="editorial-serif h4 fw-bold mb-1">
+                      <a href="/posts/<%= post.id %>" class="text-dark text-decoration-none">
+                        <%= post.title %>
+                      </a>
+                    </h2>
+
+                    <% if (post.subtitle) { %>
+                      <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
+                    <% } %>
+
+                    <p class="text-secondary small mb-3" style="line-height: 1.6; white-space: pre-line;"><%= post.content %></p>
+
+                    <% const postTags = typeof parseTagList === 'function' ? parseTagList(post.tags) : []; %>
+                    <% if (postTags.length > 0) { %>
+                      <div class="d-flex flex-wrap gap-2 mb-3">
+                        <% postTags.forEach((tag) => { %>
+                          <a
+                            href="/posts?q=<%= encodeURIComponent(tag) %>"
+                            class="badge rounded-pill bg-light text-secondary text-decoration-none fw-normal px-2 py-1"
+                          >
+                            #<%= tag %>
+                          </a>
+                        <% }) %>
+                      </div>
+                    <% } %>
+
+                    <%- include('../partials/postFooterActions', { post, showReadStory: true }) %>
+                  </article>
+                <% }) %>
+              </div>
+            <% } %>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <%- include('../partials/confirmDeleteModal') %>
+    <%- include('../partials/footer') %>
+  </body>
+</html>

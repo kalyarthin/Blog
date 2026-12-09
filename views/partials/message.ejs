@@ -1,0 +1,33 @@
+<% if (typeof error !== "undefined" && error) { %>
+  <div class="alert alert-editorial-error alert-dismissible fade show rounded-4 small mb-3" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-exclamation-circle-fill"></i>
+      <span><%= error %></span>
+    </div>
+    <% if (typeof loginPath !== "undefined" && loginPath) { %>
+      <div class="mt-2">
+        <a href="<%= loginPath %>" class="fw-semibold text-brand-rose text-decoration-underline">
+          Go to Sign in
+        </a>
+      </div>
+    <% } %>
+    <% if (typeof registerPath !== "undefined" && registerPath) { %>
+      <div class="mt-2">
+        <a href="<%= registerPath %>" class="fw-semibold text-brand-rose text-decoration-underline">
+          Go to Register
+        </a>
+      </div>
+    <% } %>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+<% } %>
+
+<% if (typeof status !== "undefined" && status) { %>
+  <div class="alert alert-editorial-status alert-dismissible fade show rounded-4 small mb-3" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-check-circle-fill"></i>
+      <span><%= status %></span>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+<% } %>

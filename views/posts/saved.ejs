@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title ? `${title} · BLOG` : "Saved Posts · BLOG" %></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      defer
+    ></script>
+    <script src="/js/app.js" defer></script>
+  </head>
+
+  <body class="editorial-body d-flex flex-column min-vh-100">
+    <%- include('../partials/navbar') %>
+
+    <%
+      const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+      const trCat = typeof tCat === "function" ? tCat : (c) => c;
+    %>
+
+    <main class="flex-grow-1 py-5" data-saved-posts-page>
+      <div class="container editorial-max">
+        <%- include('../partials/message') %>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 editorial-divider-bottom">
+          <div>
+            <h1 class="editorial-serif h2 fw-bold text-dark mb-1">
+              <i class="bi bi-bookmark-fill text-brand-rose me-2" aria-hidden="true"></i><%= tr("saved.title", "Saved Posts") %>
+            </h1>
+            <p class="small text-secondary mb-0">
+              <%= tr("saved.subtitle", "Posts you bookmarked to read again later.") %>
+              &middot;
+              <span data-saved-posts-count><%= posts.length %></span>
+              <%= posts.length === 1 ? tr("posts.postSingular", "post") : tr("posts.postPlural", "posts") %>
+            </p>
+          </div>
+
+          <a href="/posts" class="btn btn-outline-brand-rose rounded-pill px-4 py-2 fw-semibold">
+            <i class="bi bi-grid me-1"></i><%= tr("saved.browsePosts", "Browse Posts") %>
+          </a>
+        </div>
+
+        <% if (!posts || posts.length === 0) { %>
+          <div class="bg-white rounded-4 p-5 text-center shadow-sm">
+            <i class="bi bi-bookmark fs-1 text-brand-rose opacity-50 d-block mb-2" aria-hidden="true"></i>
+            <h2 class="editorial-serif h4 fw-bold text-dark mb-2">
+              <%= tr("saved.emptyTitle", "No saved posts yet") %>
+            </h2>
+            <p class="small text-secondary mb-4">
+              <%= tr("saved.emptySubtitle", "Tap the Save button on any post to keep it in your reading list.") %>
+            </p>
+            <a href="/posts" class="btn btn-brand-rose rounded-pill px-4 py-2 fw-semibold">
+              <%= tr("saved.browsePosts", "Browse Posts") %>
+            </a>
+          </div>
+        <% } else { %>
+          <div class="d-flex flex-column gap-3" data-saved-posts-list>
+            <% posts.forEach((post) => { %>
+              <article class="bg-white rounded-4 p-4 shadow-sm" data-post-card="<%= post.id %>">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                  <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <a
+                      href="/profile/<%= post.author.id %>"
+                      class="d-inline-flex align-items-center gap-2 fw-semibold text-dark text-decoration-none"
+                    >
+                      <img
+                        src="<%= post.author.avatarUrl || '/images/avatar-3.jpg' %>"
+                        alt="<%= post.author.username %>"
+                        width="24"
+                        height="24"
+                        class="rounded-circle object-fit-cover"
+                        onerror="this.src='/images/avatar-3.jpg'"
+                      />
+                      <span><%= tr("post.createdBy", "Created by") %> <%= typeof formatName === 'function' ? formatName(post.author.username) : post.author.username %></span>
+                    </a>
+                    <span class="text-secondary">&middot;</span>
+                    <time class="text-secondary" datetime="<%= post.createdAt.toISOString() %>">
+                      <i class="bi bi-calendar3 me-1"></i><%= post.createdAt.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %>
+                    </time>
+                    <span class="text-secondary">&middot;</span>
+                    <span class="text-secondary">
+                      <i class="bi bi-clock me-1"></i><%= post.readTime || 2 %> <%= tr("post.minRead", "min read") %>
+                    </span>
+                  </div>
+                  <a
+                    href="/posts?category=<%= encodeURIComponent(post.category) %>"
+                    class="badge rounded-pill badge-fashion-category text-decoration-none px-3 py-2 fw-medium"
+                  >
+                    <%= trCat(post.category) %>
+                  </a>
+                </div>
+
+                <div class="d-flex flex-column flex-sm-row align-items-start justify-content-between gap-3">
+                  <div class="flex-grow-1 min-w-0">
+                    <h2 class="editorial-serif h4 fw-bold mb-1">
+                      <a href="/posts/<%= post.id %>" class="text-dark text-decoration-none">
+                        <%= post.title %>
+                      </a>
+                    </h2>
+
+                    <% if (post.subtitle) { %>
+                      <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
+                    <% } %>
+
+                    <p class="text-secondary small mb-3" style="line-height: 1.6; white-space: pre-line;">
+                      <%= post.content %>
+                    </p>
+
+                    <% const postTags = typeof parseTagList === 'function' ? parseTagList(post.tags) : []; %>
+                    <% if (postTags.length > 0) { %>
+                      <div class="d-flex flex-wrap gap-2 mb-2">
+                        <% postTags.forEach((tag) => { %>
+                          <a
+                            href="/posts?q=<%= encodeURIComponent(tag) %>"
+                            class="badge rounded-pill bg-light text-secondary text-decoration-none fw-normal px-2 py-1"
+                          >
+                            #<%= tag %>
+                          </a>
+                        <% }) %>
+                      </div>
+                    <% } %>
+                  </div>
+
+                  <% if (post.imageUrl) { %>
+                    <a href="/posts/<%= post.id %>" class="flex-shrink-0">
+                      <img
+                        src="<%= post.imageUrl %>"
+                        alt="<%= post.title %>"
+                        referrerpolicy="no-referrer"
+                        class="rounded-3 object-fit-cover object-top-center"
+                        style="width: 150px; height: 120px;"
+                        onerror="this.parentElement.classList.add('d-none')"
+                      />
+                    </a>
+                  <% } %>
+                </div>
+
+                <%- include('../partials/postFooterActions', { post, showReadStory: true }) %>
+              </article>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </main>
+
+    <%- include('../partials/confirmDeleteModal') %>
+    <%- include('../partials/footer') %>
+  </body>
+</html>
