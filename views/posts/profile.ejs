@@ -1,29 +1,7 @@
 <!DOCTYPE html>
 <html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title><%= title %> · BLOG</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-    />
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="/css/style.css" />
-    <script
-      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-      defer
-    ></script>
-    <script src="/js/app.js" defer></script>
+    <%- include('../partials/head') %>
   </head>
 
   <body class="editorial-body d-flex flex-column min-vh-100">
@@ -77,7 +55,7 @@
       );
     %>
 
-    <main class="flex-grow-1 py-4 py-md-5">
+    <main id="main-content" class="flex-grow-1 py-4 py-md-5">
       <div class="container editorial-max">
         <%- include('../partials/message') %>
 
@@ -779,21 +757,58 @@
               </div>
             <% } %>
 
-            <% if (!posts || posts.length === 0) { %>
+            <%
+              const savedList = typeof savedPosts !== "undefined" && Array.isArray(savedPosts) ? savedPosts : [];
+              const currentTab = canEdit && typeof activeTab !== "undefined" && activeTab === "saved" ? "saved" : "posts";
+              const displayPosts = currentTab === "saved" ? savedList : (posts || []);
+            %>
+            <% if (canEdit) { %>
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-3" role="tablist" aria-label="Profile post sections">
+                <a
+                  href="/profile/<%= user.id %>"
+                  class="profile-tab-btn <%= currentTab === 'posts' ? 'is-active' : '' %>"
+                  role="tab"
+                  aria-selected="<%= currentTab === 'posts' ? 'true' : 'false' %>"
+                >
+                  <i class="bi bi-grid" aria-hidden="true"></i>
+                  <span><%= tr("posts.postPlural", "Posts") %> (<%= (posts || []).length %>)</span>
+                </a>
+                <a
+                  href="/profile/<%= user.id %>?tab=saved"
+                  class="profile-tab-btn <%= currentTab === 'saved' ? 'is-active' : '' %>"
+                  role="tab"
+                  aria-selected="<%= currentTab === 'saved' ? 'true' : 'false' %>"
+                >
+                  <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
+                  <span><%= tr("saved.title", "Saved Posts") %> (<%= savedList.length %>)</span>
+                </a>
+              </div>
+            <% } %>
+
+            <% if (displayPosts.length === 0) { %>
               <div class="bg-white rounded-4 p-5 text-center shadow-sm">
-                <h2 class="editorial-serif h4 fw-bold text-dark mb-2"><%= tr("profile.noPostsTitle", "No posts published yet") %></h2>
-                <p class="small text-secondary mb-3">
-                  <%= canEdit ? tr("profile.noPostsOwner", "Write your first post to share it on your profile.") : tr("profile.noPostsGuest", "This writer hasn't published any posts yet.") %>
-                </p>
-                <% if (canEdit) { %>
-                  <a href="/posts/new" class="btn btn-brand-rose btn-sm rounded-pill px-4 py-2 fw-semibold">
-                    <%= tr("home.createFirstPost", "Create First Post") %>
+                <% if (currentTab === "saved") { %>
+                  <i class="bi bi-bookmark fs-1 text-brand-rose opacity-50 d-block mb-2" aria-hidden="true"></i>
+                  <h2 class="editorial-serif h4 fw-bold text-dark mb-2"><%= tr("saved.emptyTitle", "No saved posts yet") %></h2>
+                  <p class="small text-secondary mb-3"><%= tr("saved.emptySubtitle", "Tap the Save button on any post to keep it in your reading list.") %></p>
+                  <a href="/posts" class="btn btn-brand-rose btn-sm rounded-pill px-4 py-2 fw-semibold">
+                    <%= tr("saved.browsePosts", "Browse Posts") %>
                   </a>
+                <% } else { %>
+                  <h2 class="editorial-serif h4 fw-bold text-dark mb-2"><%= tr("profile.noPostsTitle", "No posts published yet") %></h2>
+                  <p class="small text-secondary mb-3">
+                    <%= canEdit ? tr("profile.noPostsOwner", "Write your first post to share it on your profile.") : tr("profile.noPostsGuest", "This writer hasn't published any posts yet.") %>
+                  </p>
+                  <% if (canEdit) { %>
+                    <a href="/posts/new" class="btn btn-brand-rose btn-sm rounded-pill px-4 py-2 fw-semibold">
+                      <%= tr("home.createFirstPost", "Create First Post") %>
+                    </a>
+                  <% } %>
                 <% } %>
               </div>
             <% } else { %>
               <div class="d-flex flex-column gap-3">
-                <% posts.forEach((post) => { %>
+                <% displayPosts.forEach((post) => { %>
                   <article class="bg-white rounded-4 p-4 shadow-sm" data-post-card="<%= post.id %>">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                       <div class="d-flex align-items-center gap-2">
@@ -842,7 +857,7 @@
                       <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
                     <% } %>
 
-                    <p class="text-secondary small mb-3" style="line-height: 1.6; white-space: pre-line;"><%= post.content %></p>
+                    <p class="text-secondary small mb-3 post-card-excerpt"><%= post.content %></p>
 
                     <% const postTags = typeof parseTagList === 'function' ? parseTagList(post.tags) : []; %>
                     <% if (postTags.length > 0) { %>

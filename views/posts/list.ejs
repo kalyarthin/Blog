@@ -1,29 +1,7 @@
 <!DOCTYPE html>
 <html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title><%= title ? `${title} · BLOG` : "Read Posts · BLOG" %></title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-    />
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="/css/style.css" />
-    <script
-      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-      defer
-    ></script>
-    <script src="/js/app.js" defer></script>
+    <%- include('../partials/head') %>
   </head>
 
   <body class="editorial-body d-flex flex-column min-vh-100">
@@ -36,11 +14,12 @@
       const categoriesList = typeof fashionCategories !== "undefined" ? fashionCategories : [];
       const countsMap = typeof categoryCounts !== "undefined" && categoryCounts ? categoryCounts : {};
       const totalCategoryPosts = Object.values(countsMap).reduce((sum, n) => sum + Number(n || 0), 0);
+      const trendingList = typeof trendingPosts !== "undefined" && Array.isArray(trendingPosts) ? trendingPosts : [];
       const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
       const trCat = typeof tCat === "function" ? tCat : (c) => c;
     %>
 
-    <main class="flex-grow-1 py-5">
+    <main id="main-content" class="flex-grow-1 py-5">
       <div class="container editorial-max">
         <%- include('../partials/message') %>
 
@@ -86,6 +65,57 @@
           <% }) %>
         </div>
 
+        <div class="row g-4 align-items-start">
+          <!-- Left Sidebar: Real-Time Trending Posts (Rotated Across Categories) -->
+          <aside class="col-lg-4 col-xl-3" aria-label="<%= tr('trending.title', 'Trending Posts') %>">
+            <div class="bg-white rounded-4 p-3 p-md-4 shadow-sm trending-sidebar">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-fire text-brand-rose fs-5" aria-hidden="true"></i>
+                <h2 class="editorial-serif h5 fw-bold text-dark mb-0">
+                  <%= tr("trending.title", "Trending Posts") %>
+                </h2>
+              </div>
+              <p class="small text-secondary mb-3 pb-2 editorial-divider-bottom" style="font-size: 0.76rem;">
+                <%= tr("trending.subtitle", "Live engagement across fashion categories") %>
+              </p>
+
+              <% if (trendingList.length === 0) { %>
+                <p class="small text-secondary mb-0">
+                  <%= tr("trending.empty", "No trending posts yet.") %>
+                </p>
+              <% } else { %>
+                <ol class="list-unstyled d-flex flex-column gap-3 mb-0">
+                  <% trendingList.forEach((tPost, idx) => { %>
+                    <li class="trending-item">
+                      <a href="/posts/<%= tPost.id %>" class="d-flex align-items-start gap-2 text-decoration-none">
+                        <span class="trending-rank-badge flex-shrink-0"><%= idx + 1 %></span>
+                        <div class="flex-grow-1 min-w-0">
+                          <span class="badge rounded-pill badge-fashion-category fw-medium mb-1" style="font-size: 0.66rem;">
+                            <%= trCat(tPost.category) %>
+                          </span>
+                          <div class="fw-semibold text-dark small lh-sm text-truncate-2 trending-item-title">
+                            <%= tPost.title %>
+                          </div>
+                          <div class="d-flex flex-wrap align-items-center gap-2 text-secondary mt-1" style="font-size: 0.72rem;">
+                            <span class="text-truncate" style="max-width: 110px;">
+                              <%= typeof formatName === 'function' ? formatName(tPost.author.username) : tPost.author.username %>
+                            </span>
+                            <span>&middot;</span>
+                            <span title="Likes"><i class="bi bi-heart-fill text-brand-rose me-1" aria-hidden="true"></i><%= tPost.likesCount || 0 %></span>
+                            <span title="Comments"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i><%= tPost.commentsCount || 0 %></span>
+                            <span title="Saves"><i class="bi bi-bookmark-fill me-1" aria-hidden="true"></i><%= tPost.savesCount || 0 %></span>
+                          </div>
+                        </div>
+                      </a>
+                    </li>
+                  <% }) %>
+                </ol>
+              <% } %>
+            </div>
+          </aside>
+
+          <!-- Main Feed: Latest Fashion Posts -->
+          <section class="col-lg-8 col-xl-9">
         <% if (!posts || posts.length === 0) { %>
           <div class="bg-white rounded-4 p-5 text-center shadow-sm">
             <h2 class="editorial-serif h4 fw-bold text-dark mb-2">
@@ -154,7 +184,7 @@
                       <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
                     <% } %>
 
-                    <p class="text-secondary small mb-3" style="line-height: 1.6; white-space: pre-line;">
+                    <p class="text-secondary small mb-3 post-card-excerpt">
                       <%= post.content %>
                     </p>
 
@@ -192,6 +222,8 @@
             <% }) %>
           </div>
         <% } %>
+          </section>
+        </div>
       </div>
     </main>
 

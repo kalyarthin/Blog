@@ -119,17 +119,85 @@ export async function findFeaturedPosts(limit = 3) {
     where: { visibility: "PUBLIC" },
     take: limit,
     include: POST_INCLUDE,
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ likes: { _count: "desc" } }, { createdAt: "desc" }],
   });
 }
 
-export async function findRecentPosts(limit = 6) {
+export async function findRecentPosts(limit = 4) {
   return prisma.post.findMany({
     where: { visibility: "PUBLIC" },
     take: limit,
     include: POST_INCLUDE,
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
+}
+
+/**
+ * Real-time trending posts scored by engagement (likes, comments, saves) with time decay,
+ * rotated round-robin across categories so every active category is fairly represented.
+ */
+export async function findTrendingPosts(limit = 6) {
+  const candidates = await prisma.post.findMany({
+    where: { visibility: "PUBLIC" },
+    include: POST_INCLUDE,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 60,
+  });
+
+  if (candidates.length === 0) return [];
+
+  const nowMs = Date.now();
+  const scored = candidates.map((post) => {
+    const likesCount = post._count?.likes ?? 0;
+    const commentsCount = post._count?.comments ?? 0;
+    const savesCount = post._count?.saves ?? 0;
+    const engagement = likesCount * 3 + commentsCount * 4 + savesCount * 5;
+    const ageHours = Math.max(0, (nowMs - new Date(post.createdAt).getTime()) / 3_600_000);
+    const trendingScore = (engagement + 1) / Math.pow(ageHours + 2, 1.2);
+
+    return {
+      ...post,
+      likesCount,
+      commentsCount,
+      savesCount,
+      engagementCount: likesCount + commentsCount + savesCount,
+      trendingScore,
+    };
+  });
+
+  // Group posts by category, each sorted by trendingScore descending
+  const byCategory = new Map();
+  for (const post of scored) {
+    const cat = post.category || "Minimalist";
+    if (!byCategory.has(cat)) byCategory.set(cat, []);
+    byCategory.get(cat).push(post);
+  }
+  for (const list of byCategory.values()) {
+    list.sort((a, b) => b.trendingScore - a.trendingScore);
+  }
+
+  // Order categories by their top trending post's score descending
+  const orderedCategories = [...byCategory.entries()]
+    .sort((a, b) => b[1][0].trendingScore - a[1][0].trendingScore)
+    .map(([, list]) => list);
+
+  // Round-robin rotation across categories
+  const rotated = [];
+  let round = 0;
+  while (rotated.length < limit) {
+    let addedInRound = false;
+    for (const catPosts of orderedCategories) {
+      if (round < catPosts.length) {
+        rotated.push(catPosts[round]);
+        addedInRound = true;
+        if (rotated.length >= limit) break;
+      }
+    }
+    if (!addedInRound) break;
+    round += 1;
+  }
+
+  return rotated;
 }
 
 export async function findPostById(id) {

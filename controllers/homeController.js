@@ -52,7 +52,7 @@ export async function showHomePage(req, res) {
   try {
     const [rawFeaturedPosts, rawRecentPosts] = await Promise.all([
       findFeaturedPosts(3),
-      findRecentPosts(6),
+      findRecentPosts(4),
     ]);
 
     // Single batched query for all 9 posts instead of 2 separate round-trips

@@ -12,6 +12,7 @@ import {
   findPostById,
   findPosts,
   findSavedPostsByUser,
+  findTrendingPosts,
   POST_VISIBILITY_OPTIONS,
   reportPostById,
   repostStoryById,
@@ -92,14 +93,16 @@ export async function listPosts(req, res) {
   const viewerId = req.session.userId || null;
 
   try {
-    const [rawPosts, categoryCounts] = await Promise.all([
+    const [rawPosts, categoryCounts, trendingPosts] = await Promise.all([
       findPosts({ category, q, viewerId }),
       findCategoryCounts(viewerId),
+      findTrendingPosts(6),
     ]);
     const posts = await attachPostInteractionState(rawPosts, viewerId);
     return res.render("posts/list", {
       title: category ? `${category} Fashion Posts` : "Read Posts",
       posts,
+      trendingPosts,
       fashionCategories: FASHION_CATEGORIES,
       categoryCounts,
       filters: { category, q },

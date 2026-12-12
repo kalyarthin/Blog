@@ -37,10 +37,20 @@ router.get("/lang", (req, res) => {
     path: "/",
   });
   const rawRedirect = typeof req.query.redirect === "string" ? req.query.redirect : "";
-  const safeRedirect =
-    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
-      ? rawRedirect
-      : req.get("referer") || "/";
+  let safeRedirect = "/";
+  if (rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")) {
+    safeRedirect = rawRedirect;
+  } else {
+    const referer = req.get("referer");
+    if (referer) {
+      try {
+        const parsed = new URL(referer);
+        safeRedirect = parsed.pathname + parsed.search;
+      } catch {
+        safeRedirect = "/";
+      }
+    }
+  }
   return res.redirect(safeRedirect);
 });
 router.get("/profile/:id", showAuthorProfile);

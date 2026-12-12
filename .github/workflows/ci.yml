@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: blogtesting
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/blogtesting?schema=public
+      SESSION_SECRET: ci-test-session-secret
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate --config prisma7.config.ts
+
+      - name: Apply Prisma migrations
+        run: npx prisma migrate deploy --config prisma7.config.ts
+
+      - name: Seed database
+        run: npx tsx prisma/seed.js
+
+      - name: Syntax check JavaScript files
+        run: |
+          node --check app.js
+          node --check lib/prisma.js
+          node --check lib/validators.js
+          node --check lib/i18n.js
+          node --check middleware/authMiddleware.js
+          node --check middleware/csrfMiddleware.js
+          node --check models/postModel.js
+          node --check models/userModel.js
+          node --check controllers/authController.js
+          node --check controllers/homeController.js
+          node --check controllers/postController.js
+          node --check controllers/profileController.js
+          node --check routes/authRoutes.js
+          node --check routes/homeRoutes.js
+          node --check routes/postRoutes.js
+          node --check public/js/app.js
+
+      - name: Run integration tests
+        run: npm test
