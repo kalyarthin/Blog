@@ -1,6 +1,48 @@
 document.addEventListener("DOMContentLoaded", () => {
   const GMAIL_REGEX = /^[^\s@]+@gmail\.com$/i;
 
+  // Automatic CSRF token injection for all POST forms and fetch() requests
+  const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
+
+  const ensureFormCsrfInput = (form) => {
+    if (!csrfToken || !form) return;
+    const method = (form.getAttribute("method") || "GET").toUpperCase();
+    if (method === "GET") return;
+    let input = form.querySelector('input[name="_csrf"]');
+    if (!input) {
+      input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "_csrf";
+      form.appendChild(input);
+    }
+    input.value = csrfToken;
+  };
+
+  if (csrfToken) {
+    document.querySelectorAll("form").forEach(ensureFormCsrfInput);
+    document.addEventListener("submit", (event) => {
+      if (event.target && event.target.tagName === "FORM") {
+        ensureFormCsrfInput(event.target);
+      }
+    }, true);
+
+    if (typeof window.fetch === "function") {
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = (input, init = {}) => {
+        const method = (init.method || "GET").toUpperCase();
+        if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has("X-CSRF-Token")) {
+            headers.set("X-CSRF-Token", csrfToken);
+          }
+          init = { ...init, headers };
+        }
+        return originalFetch(input, init);
+      };
+    }
+  }
+
   // Light / Dark Theme + Multi-Color Accent Switcher
   const THEME_MODE_KEY = "blog_theme_mode_v1";
   const THEME_ACCENT_KEY = "blog_theme_accent_v1";
@@ -560,11 +602,15 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Post Love (AJAX toggle with fallback) & Share Link Copy
+  // Post Love (AJAX toggle with fallback & double-click guard)
   document.querySelectorAll("form[data-like-post-form]").forEach((form) => {
     form.addEventListener("submit", async (event) => {
       if (!window.fetch) return;
       event.preventDefault();
+      if (form.dataset.submitting === "true") return;
+      form.dataset.submitting = "true";
+      const submitBtn = form.querySelector("button[type='submit']");
+      if (submitBtn) submitBtn.disabled = true;
       try {
         const res = await window.fetch(form.action, {
           method: "POST",
@@ -597,15 +643,22 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       } catch {
         form.submit();
+      } finally {
+        form.dataset.submitting = "false";
+        if (submitBtn) submitBtn.disabled = false;
       }
     });
   });
 
-  // Post Save (AJAX toggle with fallback)
+  // Post Save (AJAX toggle with fallback & double-click guard)
   document.querySelectorAll("form[data-save-post-form]").forEach((form) => {
     form.addEventListener("submit", async (event) => {
       if (!window.fetch) return;
       event.preventDefault();
+      if (form.dataset.submitting === "true") return;
+      form.dataset.submitting = "true";
+      const submitBtn = form.querySelector("button[type='submit']");
+      if (submitBtn) submitBtn.disabled = true;
       try {
         const res = await window.fetch(form.action, {
           method: "POST",
@@ -665,6 +718,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       } catch {
         form.submit();
+      } finally {
+        form.dataset.submitting = "false";
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+  });
+
+  // Prevent accidental double-submissions on standard POST forms (create/edit/auth)
+  document.querySelectorAll("form[data-create-post-form], form[data-auth-form]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      if (event.defaultPrevented) return;
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn && !btn.disabled) {
+        btn.disabled = true;
+        btn.setAttribute("aria-busy", "true");
       }
     });
   });

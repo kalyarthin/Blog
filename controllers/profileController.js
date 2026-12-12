@@ -4,6 +4,7 @@ import {
   attachPostInteractionState,
   findAuthorProfileById,
   findPostsByAuthor,
+  findSavedPostsByUser,
 } from "../models/postModel.js";
 import {
   clearUserProfileField,
@@ -114,17 +115,24 @@ export async function showAuthorProfile(req, res) {
       }
     }
 
-    const [rawPosts, profileViewers, followSummary] = await Promise.all([
+    const [rawPosts, rawSavedPosts, profileViewers, followSummary] = await Promise.all([
       findPostsByAuthor(authorId, isOwner),
+      isOwner ? findSavedPostsByUser(authorId) : Promise.resolve([]),
       isOwner && user.profileViewsEnabled ? findProfileViewers(authorId) : Promise.resolve([]),
       getFollowSummary(authorId, req.session.userId || null),
     ]);
-    const posts = await attachPostInteractionState(rawPosts, req.session.userId || null);
+    const [posts, savedPosts] = await Promise.all([
+      attachPostInteractionState(rawPosts, req.session.userId || null),
+      isOwner ? attachPostInteractionState(rawSavedPosts, req.session.userId || null) : Promise.resolve([]),
+    ]);
+    const activeTab = isOwner && req.query.tab === "saved" ? "saved" : "posts";
 
     return res.render("posts/profile", {
       title: `${formatTitleCase(user.username)} · Profile`,
       user: safeUser,
       posts,
+      savedPosts,
+      activeTab,
       profileViewers,
       followSummary,
       isOwner,

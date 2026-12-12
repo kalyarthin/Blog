@@ -242,6 +242,7 @@ export async function register(req, res) {
 
 export function logout(req, res) {
   req.session.destroy(() => {
+    res.clearCookie("connect.sid");
     res.redirect("/");
   });
 }

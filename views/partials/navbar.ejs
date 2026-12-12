@@ -44,6 +44,7 @@
   })();
 </script>
 <header class="site-navbar-wrap sticky-top editorial-divider-bottom">
+  <a href="#main-content" class="skip-to-content">Skip to content</a>
   <nav class="navbar navbar-expand-lg py-3">
     <div class="container editorial-max">
       <!-- Left: Chic Fashion Logo + "BLOG" + Search with X clear button -->
@@ -453,10 +454,13 @@
                 </li>
                 <li><hr class="dropdown-divider my-1 opacity-25" /></li>
                 <li>
-                  <a class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2 text-danger" href="/auth/logout">
-                    <i class="bi bi-box-arrow-right"></i>
-                    <span><%= tr("nav.signOut", "Sign out") %></span>
-                  </a>
+                  <form action="/auth/logout" method="POST" class="m-0">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+                    <button type="submit" class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2 text-danger">
+                      <i class="bi bi-box-arrow-right"></i>
+                      <span><%= tr("nav.signOut", "Sign out") %></span>
+                    </button>
+                  </form>
                 </li>
               </ul>
             </li>

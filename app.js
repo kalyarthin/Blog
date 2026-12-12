@@ -2,11 +2,13 @@ import "dotenv/config";
 import express from "express";
 import helmet from "helmet";
 import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
 import path from "path";
 import { fileURLToPath } from "url";
-import { closeDatabasePool } from "./lib/prisma.js";
+import { closeDatabasePool, pool } from "./lib/prisma.js";
 import { FASHION_CATEGORIES, parseTagList } from "./models/postModel.js";
-import { findUserNotifications, formatTitleCase } from "./models/userModel.js";
+import { findNavbarNotificationSummary, formatTitleCase } from "./models/userModel.js";
+import { csrfProtection } from "./middleware/csrfMiddleware.js";
 import {
   createTranslator,
   resolveLang,
@@ -21,12 +23,30 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const app = express();
 
+const isProduction = process.env.NODE_ENV === "production";
+const sessionSecret = process.env.SESSION_SECRET || (isProduction ? "" : "dev-mock-session-secret");
+if (!sessionSecret) {
+  throw new Error("SESSION_SECRET environment variable is required in production.");
+}
+
+const PgSessionStore = connectPgSimple(session);
+
 /** middleware */
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 app.use(
   helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "https://cdn.jsdelivr.net"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://cdn.jsdelivr.net", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
+        connectSrc: ["'self'"],
+        scriptSrcAttr: ["'unsafe-inline'"],
+      },
+    },
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: "cross-origin" },
   }),
@@ -35,17 +55,23 @@ app.use(express.urlencoded({ extended: true, limit: "5mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "dev-mock-session-secret",
+    store: new PgSessionStore({
+      pool,
+      tableName: "user_sessions",
+      createTableIfMissing: true,
+    }),
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: process.env.NODE_ENV === "production",
+      secure: isProduction,
       httpOnly: true,
       sameSite: "lax",
       maxAge: 1000 * 60 * 60 * 24,
     },
   }),
 );
+app.use(csrfProtection);
 
 // Expose session user fields, flash messages, and fashion categories to all views
 app.use(async (req, res, next) => {
@@ -74,10 +100,10 @@ app.use(async (req, res, next) => {
 
   if (req.session.userId && isHtmlGet) {
     try {
-      const allNotifications = await findUserNotifications(req.session.userId, 100);
-      res.locals.notifications = allNotifications.slice(0, 5);
-      res.locals.totalNotificationCount = allNotifications.length;
-      res.locals.unreadNotificationCount = allNotifications.filter((n) => !n.isRead).length;
+      const summary = await findNavbarNotificationSummary(req.session.userId);
+      res.locals.notifications = summary.notifications;
+      res.locals.totalNotificationCount = summary.totalCount;
+      res.locals.unreadNotificationCount = summary.unreadCount;
     } catch {
       res.locals.notifications = [];
       res.locals.totalNotificationCount = 0;

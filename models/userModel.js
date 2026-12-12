@@ -477,6 +477,62 @@ export async function notifyFollowersOfNewPost(authorId, post) {
   });
 }
 
+export async function findNavbarNotificationSummary(recipientId) {
+  if (!recipientId) {
+    return { notifications: [], totalCount: 0, unreadCount: 0 };
+  }
+
+  const [recipient, pendingRequests] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: recipientId },
+      select: { profileViewsEnabled: true },
+    }),
+    prisma.follow.findMany({
+      where: { followingId: recipientId, status: "PENDING" },
+      select: { followerId: true },
+    }),
+  ]);
+
+  const where = {
+    recipientId,
+    ...(recipient?.profileViewsEnabled ? {} : { NOT: { type: "PROFILE_VIEW" } }),
+  };
+
+  const [rows, totalCount, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        type: true,
+        postTitle: true,
+        linkUrl: true,
+        isRead: true,
+        createdAt: true,
+        actor: {
+          select: {
+            id: true,
+            username: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    }),
+    prisma.notification.count({ where }),
+    prisma.notification.count({ where: { ...where, isRead: false } }),
+  ]);
+
+  const pendingActorIds = new Set(pendingRequests.map((r) => r.followerId));
+  const notifications = rows.map((row) => ({
+    ...row,
+    canRespondFollow:
+      row.type === "FOLLOW_REQUEST" && row.actor && pendingActorIds.has(row.actor.id),
+  }));
+
+  return { notifications, totalCount, unreadCount };
+}
+
 export async function findUserNotifications(recipientId, limit = 50) {
   if (!recipientId) return [];
 
