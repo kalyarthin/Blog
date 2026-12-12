@@ -34,9 +34,11 @@ function mergeCookies(existing, setCookieHeaders) {
 }
 
 before(async () => {
+  const isWin = process.platform === "win32";
   server = spawn("npx", ["--no-install", "tsx", "app.js"], {
     env: { ...process.env, PORT },
-    shell: true,
+    shell: isWin,
+    detached: !isWin,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
@@ -59,7 +61,11 @@ after(() => {
   if (process.platform === "win32") {
     spawn("taskkill", ["/pid", String(server.pid), "/T", "/F"], { shell: true });
   } else {
-    server.kill("SIGTERM");
+    try {
+      process.kill(-server.pid, "SIGKILL");
+    } catch {
+      server.kill("SIGKILL");
+    }
   }
 });
 
