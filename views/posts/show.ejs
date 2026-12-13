@@ -74,9 +74,9 @@
             </div>
           <% } %>
 
-          <p class="text-dark mb-4" style="line-height: 1.8; white-space: pre-line;">
-            <%= post.content %>
-          </p>
+          <div class="editorial-rich-content text-dark mb-4">
+            <%- typeof renderPostHtml === 'function' ? renderPostHtml(post.content) : post.content %>
+          </div>
 
           <% const detailTags = typeof parseTagList === 'function' ? parseTagList(post.tags) : []; %>
           <% if (detailTags.length > 0) { %>
