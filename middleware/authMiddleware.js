@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { ADMIN_BASE_PATH } from "../lib/adminConfig.js";
 
 export function redirectIfAuthenticated(req, res, next) {
   if (req.session.userId) {
@@ -21,15 +22,16 @@ export function requireAuth(req, res, next) {
 
 export async function requireAdmin(req, res, next) {
   const wantsJson = (req.get("accept") || "").includes("application/json");
+  const adminLoginUrl = `${ADMIN_BASE_PATH}/login`;
 
   if (!req.session?.userId) {
     if (wantsJson) {
       return res.status(401).json({ ok: false, loginRequired: true });
     }
     if (req.session) {
-      req.session.authError = "Please log in first to continue.";
+      req.session.authError = "Please sign in with an administrator account.";
     }
-    return res.redirect("/auth/login");
+    return res.redirect(adminLoginUrl);
   }
 
   try {
@@ -40,11 +42,11 @@ export async function requireAdmin(req, res, next) {
 
     if (!dbUser) {
       return req.session.destroy(() => {
-        res.clearCookie("connect.sid");
+        res.clearCookie("admin_console.sid");
         if (wantsJson) {
           return res.status(401).json({ ok: false, loginRequired: true });
         }
-        return res.redirect("/auth/login");
+        return res.redirect(adminLoginUrl);
       });
     }
 

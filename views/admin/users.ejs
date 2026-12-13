@@ -1,176 +1,192 @@
 <!DOCTYPE html>
 <html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
   <head>
-    <%- include('../partials/head') %>
+    <%- include('partials/adminHead') %>
   </head>
-  <body class="editorial-body d-flex flex-column min-vh-100">
-    <%- include('../partials/navbar') %>
+  <body class="adm-body">
     <%
-      const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+      const basePath = typeof adminBasePath === "string" && adminBasePath ? adminBasePath : "/private-admin";
       const filters = typeof adminFilters === "object" && adminFilters ? adminFilters : {};
-      const currentReturnUrl = typeof currentUrl === "string" && currentUrl ? currentUrl : "/admin/users";
+      const perPageOpts = Array.isArray(pageSizeOptions) ? pageSizeOptions : [5, 10, 20, 50];
+      const currentReturnUrl = typeof currentUrl === "string" && currentUrl ? currentUrl : `${basePath}/users`;
+      const nextTitleSort = filters.sort === "title_asc" ? "title_desc" : "title_asc";
+      const titleSortParams = new URLSearchParams({
+        ...(filters.q ? { q: filters.q } : {}),
+        ...(filters.role ? { role: filters.role } : {}),
+        ...(filters.limit ? { limit: filters.limit } : {}),
+        sort: nextTitleSort,
+      });
     %>
+    <%- include('partials/adminShellStart') %>
 
-    <main id="main-content" class="flex-grow-1 py-4 py-md-5">
-      <div class="container editorial-max">
-        <%- include('../partials/message') %>
-        <%- include('partials/adminNav') %>
-
-        <!-- Filters -->
-        <form action="/admin/users" method="GET" class="admin-surface-card p-3 mb-4">
-          <div class="row g-2 align-items-center">
-            <div class="col-md-5">
-              <label for="adminUserSearch" class="visually-hidden">Search users</label>
-              <input
-                type="text"
-                id="adminUserSearch"
-                name="q"
-                value="<%= filters.q || '' %>"
-                class="form-control form-control-sm rounded-pill px-3"
-                placeholder="Search by name or Gmail..."
-              />
-            </div>
-            <div class="col-6 col-md-2">
-              <label for="adminUserRole" class="visually-hidden">Filter by role</label>
-              <select id="adminUserRole" name="role" class="form-select form-select-sm rounded-pill">
-                <option value="">All Roles</option>
-                <option value="ADMIN" <%= filters.role === 'ADMIN' ? 'selected' : '' %>>ADMIN</option>
-                <option value="USER" <%= filters.role === 'USER' ? 'selected' : '' %>>USER</option>
-              </select>
-            </div>
-            <div class="col-6 col-md-2">
-              <label for="adminUserSort" class="visually-hidden">Sort users</label>
-              <select id="adminUserSort" name="sort" class="form-select form-select-sm rounded-pill">
-                <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
-                <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
-                <option value="most_posts" <%= filters.sort === 'most_posts' ? 'selected' : '' %>>Most Posts</option>
-              </select>
-            </div>
-            <div class="col-md-3 d-flex gap-2 justify-content-md-end">
-              <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 fw-semibold">
-                <i class="bi bi-funnel me-1" aria-hidden="true"></i><%= tr("admin.filterBtn", "Filter") %>
-              </button>
-              <a href="/admin/users" class="btn btn-light btn-sm rounded-pill px-3 text-secondary">
-                <%= tr("admin.resetBtn", "Reset") %>
-              </a>
-            </div>
-          </div>
-        </form>
-
-        <!-- Users Table -->
-        <% if (users.length === 0) { %>
-          <div class="admin-surface-card p-5 text-center">
-            <i class="bi bi-people fs-2 text-secondary opacity-50 d-block mb-2" aria-hidden="true"></i>
-            <p class="small text-secondary mb-3"><%= tr("admin.emptyUsers", "No members match the selected filters.") %></p>
-            <a href="/admin/users" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3">
-              <%= tr("admin.resetBtn", "Reset") %>
-            </a>
-          </div>
-        <% } else { %>
-          <div class="admin-table-wrap">
-            <table class="table admin-table align-middle">
-              <thead>
-                <tr>
-                  <th scope="col">Member</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Activity</th>
-                  <th scope="col">Joined</th>
-                  <th scope="col" class="text-end">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% users.forEach((member) => { %>
-                  <%
-                    const isSelf = Number(member.id) === Number(userId);
-                    const isAdmin = member.role === "ADMIN";
-                    const nextRole = isAdmin ? "USER" : "ADMIN";
-                  %>
-                  <tr>
-                    <td>
-                      <div class="d-flex align-items-center gap-2">
-                        <img
-                          src="<%= member.avatarUrl || '/images/avatar-3.jpg' %>"
-                          alt="<%= formatName(member.username) %>"
-                          width="38"
-                          height="38"
-                          class="rounded-circle object-fit-cover flex-shrink-0"
-                          onerror="this.src='/images/avatar-3.jpg'"
-                        />
-                        <div class="min-w-0">
-                          <a href="/profile/<%= member.id %>" class="fw-semibold text-dark text-decoration-none d-inline-flex align-items-center gap-1">
-                            <span><%= formatName(member.username) %></span>
-                            <% if (isSelf) { %>
-                              <span class="badge rounded-pill badge-fashion-category" style="font-size: 0.68rem;">You</span>
-                            <% } %>
-                          </a>
-                          <div class="small text-secondary"><%= member.email %></div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span class="badge rounded-pill <%= isAdmin ? 'btn-brand-rose' : 'badge-fashion-category' %>">
-                        <%= member.role %>
-                      </span>
-                    </td>
-                    <td class="small text-secondary">
-                      <strong><%= member._count.posts %></strong> posts ·
-                      <strong><%= member._count.comments %></strong> comments ·
-                      <strong><%= member._count.followers %></strong> followers
-                    </td>
-                    <td class="small text-secondary text-nowrap">
-                      <%= new Date(member.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) %>
-                    </td>
-                    <td class="text-end">
-                      <div class="d-inline-flex align-items-center gap-2">
-                        <form
-                          action="/admin/users/<%= member.id %>/role"
-                          method="POST"
-                          class="m-0"
-                          data-confirm-action
-                          data-confirm-message="Change <%= formatName(member.username) %>'s role to <%= nextRole %>?"
-                        >
-                          <input type="hidden" name="role" value="<%= nextRole %>" />
-                          <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
-                          <button
-                            type="submit"
-                            class="btn btn-outline-brand-rose btn-sm rounded-pill px-3"
-                            <%= isSelf ? "disabled title='Cannot demote yourself'" : "" %>
-                          >
-                            <%= isAdmin ? "Demote to USER" : "Promote to ADMIN" %>
-                          </button>
-                        </form>
-
-                        <form
-                          action="/admin/users/<%= member.id %>/delete"
-                          method="POST"
-                          class="m-0"
-                          data-confirm-delete
-                          data-confirm-message="Permanently delete <%= formatName(member.username) %> and all of their posts and comments?"
-                        >
-                          <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
-                          <button
-                            type="submit"
-                            class="btn btn-outline-danger btn-sm rounded-pill px-3"
-                            <%= (isSelf || isAdmin) ? "disabled title='Demote admin before deleting'" : "" %>
-                          >
-                            <i class="bi bi-trash" aria-hidden="true"></i>
-                            <span class="visually-hidden">Delete <%= formatName(member.username) %></span>
-                          </button>
-                        </form>
-                      </div>
-                    </td>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
-
-          <%- include('partials/pagination', { basePath: '/admin/users', pagination, adminFilters: filters }) %>
-        <% } %>
+    <!-- Filter Toolbar -->
+    <form action="<%= basePath %>/users" method="GET" class="adm-card adm-filter-bar">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-4">
+          <label for="adminUserSearch" class="visually-hidden">Search members</label>
+          <input
+            type="text"
+            id="adminUserSearch"
+            name="q"
+            value="<%= filters.q || '' %>"
+            class="adm-input"
+            placeholder="Search by name or email..."
+          />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="adminUserRole" class="visually-hidden">Filter by role</label>
+          <select id="adminUserRole" name="role" class="adm-select">
+            <option value="">All Roles</option>
+            <option value="ADMIN" <%= filters.role === 'ADMIN' ? 'selected' : '' %>>ADMIN</option>
+            <option value="USER" <%= filters.role === 'USER' ? 'selected' : '' %>>USER</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="adminUserSort" class="visually-hidden">Sort members</label>
+          <select id="adminUserSort" name="sort" class="adm-select">
+            <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
+            <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
+            <option value="most_posts" <%= filters.sort === 'most_posts' ? 'selected' : '' %>>Most Stories</option>
+            <option value="title_asc" <%= filters.sort === 'title_asc' ? 'selected' : '' %>>Name (A → Z)</option>
+            <option value="title_desc" <%= filters.sort === 'title_desc' ? 'selected' : '' %>>Name (Z → A)</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="adminUserLimit" class="visually-hidden">Rows per page</label>
+          <select id="adminUserLimit" name="limit" class="adm-select">
+            <% perPageOpts.forEach((opt) => { %>
+              <option value="<%= opt %>" <%= String(filters.limit || 10) === String(opt) ? 'selected' : '' %>><%= opt %> / page</option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-6 col-md-2 d-flex gap-2 justify-content-md-end">
+          <button type="submit" class="adm-btn adm-btn-primary">
+            <i class="bi bi-funnel" aria-hidden="true"></i>Filter
+          </button>
+          <a href="<%= basePath %>/users" class="adm-btn adm-btn-ghost">Reset</a>
+        </div>
       </div>
-    </main>
+    </form>
 
-    <%- include('../partials/confirmDeleteModal') %>
-    <%- include('../partials/footer') %>
+    <% if (users.length === 0) { %>
+      <div class="adm-card p-5 text-center">
+        <i class="bi bi-people fs-2 d-block mb-2" style="color: var(--adm-text-muted);" aria-hidden="true"></i>
+        <p class="small mb-3" style="color: var(--adm-text-muted);">No members match the selected filters.</p>
+        <a href="<%= basePath %>/users" class="adm-btn adm-btn-ghost">Reset Filters</a>
+      </div>
+    <% } else { %>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th scope="col">
+                <a href="<%= basePath %>/users?<%= titleSortParams.toString() %>" class="text-decoration-none d-inline-flex align-items-center gap-1" style="color: inherit;">
+                  <span>Member</span>
+                  <i class="bi <%= filters.sort === 'title_asc' ? 'bi-sort-alpha-down' : (filters.sort === 'title_desc' ? 'bi-sort-alpha-up' : 'bi-arrow-down-up') %>" aria-hidden="true"></i>
+                </a>
+              </th>
+              <th scope="col">Role</th>
+              <th scope="col">Activity</th>
+              <th scope="col">Joined</th>
+              <th scope="col" class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% users.forEach((member) => { %>
+              <%
+                const isSelf = Number(member.id) === Number(userId);
+                const isAdmin = member.role === "ADMIN";
+                const nextRole = isAdmin ? "USER" : "ADMIN";
+              %>
+              <tr>
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <img
+                      src="<%= member.avatarUrl || '/images/avatar-3.jpg' %>"
+                      alt="<%= formatName(member.username) %>"
+                      width="36"
+                      height="36"
+                      class="rounded-circle object-fit-cover flex-shrink-0"
+                      onerror="this.src='/images/avatar-3.jpg'"
+                    />
+                    <div class="min-w-0">
+                      <div class="fw-semibold d-flex align-items-center gap-2">
+                        <span><%= formatName(member.username) %></span>
+                        <% if (isSelf) { %>
+                          <span class="adm-pill is-accent" style="font-size: 0.65rem;">You</span>
+                        <% } %>
+                      </div>
+                      <div class="adm-mono" style="font-size: 0.75rem; color: var(--adm-text-muted);"><%= member.email %></div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="adm-pill <%= isAdmin ? 'is-accent' : 'is-neutral' %>">
+                    <span class="adm-pill-dot" aria-hidden="true"></span>
+                    <%= member.role %>
+                  </span>
+                </td>
+                <td class="adm-num" style="color: var(--adm-text-secondary);">
+                  <strong><%= member._count.posts %></strong> posts ·
+                  <strong><%= member._count.comments %></strong> comments ·
+                  <strong><%= member._count.followers %></strong> followers
+                </td>
+                <td class="adm-mono text-nowrap" style="font-size: 0.78rem; color: var(--adm-text-muted);">
+                  <%= new Date(member.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) %>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex align-items-center gap-2">
+                    <form
+                      action="<%= basePath %>/users/<%= member.id %>/role"
+                      method="POST"
+                      class="m-0"
+                      data-adm-confirm
+                      data-confirm-title="Change Member Role"
+                      data-confirm-message="Change <%= formatName(member.username) %>'s role to <%= nextRole %>?"
+                    >
+                      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+                      <input type="hidden" name="role" value="<%= nextRole %>" />
+                      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                      <button
+                        type="submit"
+                        class="adm-btn adm-btn-ghost"
+                        <%= isSelf ? "disabled title='Cannot demote yourself'" : "" %>
+                      >
+                        <%= isAdmin ? "Demote to USER" : "Promote to ADMIN" %>
+                      </button>
+                    </form>
+
+                    <form
+                      action="<%= basePath %>/users/<%= member.id %>/delete"
+                      method="POST"
+                      class="m-0"
+                      data-adm-confirm
+                      data-confirm-danger="true"
+                      data-confirm-title="Delete Member"
+                      data-confirm-message="Permanently delete <%= formatName(member.username) %> and all of their posts and comments?"
+                    >
+                      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+                      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                      <button
+                        type="submit"
+                        class="adm-btn adm-btn-outline-danger"
+                        <%= (isSelf || isAdmin) ? "disabled title='Demote admin before deleting'" : "" %>
+                      >
+                        <i class="bi bi-trash" aria-hidden="true"></i>
+                        <span class="visually-hidden">Delete <%= formatName(member.username) %></span>
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <%- include('partials/pagination', { basePath: `${basePath}/users`, pagination, adminFilters: filters }) %>
+    <% } %>
+
+    <%- include('partials/adminShellEnd') %>
   </body>
 </html>

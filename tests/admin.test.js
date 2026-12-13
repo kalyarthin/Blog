@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 
 const PORT = "3097";
+const ADMIN_PORT = "4097";
+const ADMIN_HOST = "127.0.0.1";
+const ADMIN_BASE_PATH = "/ops-test";
 const BASE = `http://localhost:${PORT}`;
+const ADMIN_BASE = `http://${ADMIN_HOST}:${ADMIN_PORT}${ADMIN_BASE_PATH}`;
+const ADMIN_ORIGIN = `http://${ADMIN_HOST}:${ADMIN_PORT}`;
 
 let server;
 
@@ -33,7 +38,7 @@ function mergeCookies(existing, setCookieHeaders) {
   return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
 }
 
-async function loginAs(email, password) {
+async function loginPublicAs(email, password) {
   const loginPageRes = await fetch(`${BASE}/auth/login`);
   const loginPageHtml = await loginPageRes.text();
   let cookie = mergeCookies(
@@ -51,7 +56,7 @@ async function loginAs(email, password) {
     body: new URLSearchParams({ _csrf: csrf, email, password }),
     redirect: "manual",
   });
-  assert.equal(loginRes.status, 302, `Expected login redirect for ${email}`);
+  assert.equal(loginRes.status, 302, `Expected public login redirect for ${email}`);
   cookie = mergeCookies(
     cookie,
     loginRes.headers.getSetCookie?.() || loginRes.headers.get("set-cookie"),
@@ -63,19 +68,56 @@ async function loginAs(email, password) {
   return { cookie, csrf, homeHtml };
 }
 
+async function loginAdminConsole(email, password) {
+  const loginPageRes = await fetch(`${ADMIN_BASE}/login`);
+  assert.equal(loginPageRes.status, 200);
+  const loginPageHtml = await loginPageRes.text();
+  let cookie = mergeCookies(
+    "",
+    loginPageRes.headers.getSetCookie?.() || loginPageRes.headers.get("set-cookie"),
+  );
+  let csrf = extractCsrfToken(loginPageHtml);
+
+  const loginRes = await fetch(`${ADMIN_BASE}/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: cookie,
+    },
+    body: new URLSearchParams({ _csrf: csrf, email, password }),
+    redirect: "manual",
+  });
+  assert.equal(loginRes.status, 302, `Expected private admin login redirect for ${email}`);
+  cookie = mergeCookies(
+    cookie,
+    loginRes.headers.getSetCookie?.() || loginRes.headers.get("set-cookie"),
+  );
+
+  const dashRes = await fetch(ADMIN_BASE, { headers: { Cookie: cookie } });
+  assert.equal(dashRes.status, 200);
+  const dashHtml = await dashRes.text();
+  csrf = extractCsrfToken(dashHtml);
+  return { cookie, csrf, dashHtml };
+}
+
 before(async () => {
   const isWin = process.platform === "win32";
   server = spawn("npx", ["--no-install", "tsx", "app.js"], {
-    env: { ...process.env, PORT },
+    env: { ...process.env, PORT, ADMIN_PORT, ADMIN_HOST, ADMIN_BASE_PATH },
     shell: isWin,
     detached: !isWin,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
   await new Promise((resolve, reject) => {
+    let publicReady = false;
+    let adminReady = false;
     const timeout = setTimeout(() => reject(new Error("Server startup timed out")), 30000);
     server.stdout.on("data", (d) => {
-      if (d.toString().includes("Server is running")) {
+      const text = d.toString();
+      if (text.includes("Server is running")) publicReady = true;
+      if (text.includes("Private Admin Dashboard is running")) adminReady = true;
+      if (publicReady && adminReady) {
         clearTimeout(timeout);
         resolve();
       }
@@ -99,91 +141,99 @@ after(() => {
   }
 });
 
-test("Unauthenticated requests to /admin are blocked", async () => {
-  const htmlRes = await fetch(`${BASE}/admin`, { redirect: "manual" });
-  assert.equal(htmlRes.status, 302);
-  assert.equal(htmlRes.headers.get("location"), "/auth/login");
+test("Public site is completely decoupled from private admin routes", async () => {
+  const publicAdminRes = await fetch(`${BASE}/admin`);
+  assert.equal(publicAdminRes.status, 404);
 
-  const jsonRes = await fetch(`${BASE}/admin`, {
+  const publicOpsRes = await fetch(`${BASE}${ADMIN_BASE_PATH}`);
+  assert.equal(publicOpsRes.status, 404);
+
+  const adminPublicSession = await loginPublicAs("admin@gmail.com", "123456");
+  assert.ok(!adminPublicSession.homeHtml.includes('href="/admin"'), "Public navbar must not link to /admin");
+  assert.ok(!adminPublicSession.homeHtml.includes(ADMIN_BASE_PATH), "Public navbar must not expose private admin route");
+});
+
+test("Private port root returns 404 and unauthenticated requests to private route are blocked", async () => {
+  const rootRes = await fetch(`${ADMIN_ORIGIN}/`);
+  assert.equal(rootRes.status, 404);
+
+  const htmlRes = await fetch(ADMIN_BASE, { redirect: "manual" });
+  assert.equal(htmlRes.status, 302);
+  assert.equal(htmlRes.headers.get("location"), `${ADMIN_BASE_PATH}/login`);
+  assert.match(htmlRes.headers.get("x-robots-tag") || "", /noindex/i);
+
+  const jsonRes = await fetch(ADMIN_BASE, {
     headers: { Accept: "application/json" },
   });
   assert.equal(jsonRes.status, 401);
 });
 
-test("Non-admin USER receives 403 on /admin routes and mutations", async () => {
-  const userSession = await loginAs("sulin@gmail.com", "123456");
-  assert.ok(!userSession.homeHtml.includes('href="/admin"'), "Regular user navbar hides /admin link");
+test("Non-admin USER is rejected at private admin login with 403", async () => {
+  const loginPageRes = await fetch(`${ADMIN_BASE}/login`);
+  const loginHtml = await loginPageRes.text();
+  const cookie = mergeCookies(
+    "",
+    loginPageRes.headers.getSetCookie?.() || loginPageRes.headers.get("set-cookie"),
+  );
+  const csrf = extractCsrfToken(loginHtml);
 
-  const adminPageRes = await fetch(`${BASE}/admin`, {
-    headers: { Cookie: userSession.cookie },
-  });
-  assert.equal(adminPageRes.status, 403);
-  const adminPageHtml = await adminPageRes.text();
-  assert.ok(adminPageHtml.includes("Admin Access Required"));
-
-  const usersJsonRes = await fetch(`${BASE}/admin/users`, {
-    headers: { Cookie: userSession.cookie, Accept: "application/json" },
-  });
-  assert.equal(usersJsonRes.status, 403);
-
-  const mutationRes = await fetch(`${BASE}/admin/posts/1/delete`, {
+  const attemptRes = await fetch(`${ADMIN_BASE}/login`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
-      Accept: "application/json",
-      Cookie: userSession.cookie,
+      Cookie: cookie,
     },
-    body: new URLSearchParams({ _csrf: userSession.csrf }),
+    body: new URLSearchParams({ _csrf: csrf, email: "sulin@gmail.com", password: "123456" }),
+    redirect: "manual",
   });
-  assert.equal(mutationRes.status, 403);
+  assert.equal(attemptRes.status, 403);
+  const attemptHtml = await attemptRes.text();
+  assert.ok(attemptHtml.includes("administrator privileges required"));
 });
 
-test("Admin can access all dashboard tabs and guardrails block self-demotion/self-deletion", async () => {
-  const admin = await loginAs("admin@gmail.com", "123456");
-  assert.ok(admin.homeHtml.includes('href="/admin"'), "Admin navbar shows /admin link");
+test("Admin can access all private dashboard tabs and guardrails block self-demotion/self-deletion", async () => {
+  const admin = await loginAdminConsole("admin@gmail.com", "123456");
 
-  for (const route of ["/admin", "/admin/users", "/admin/posts", "/admin/comments", "/admin/reports"]) {
-    const res = await fetch(`${BASE}${route}`, { headers: { Cookie: admin.cookie } });
-    assert.equal(res.status, 200, `Expected 200 OK on ${route}`);
+  for (const suffix of ["", "/users", "/posts", "/comments", "/reports"]) {
+    const res = await fetch(`${ADMIN_BASE}${suffix}`, { headers: { Cookie: admin.cookie } });
+    assert.equal(res.status, 200, `Expected 200 OK on ${ADMIN_BASE}${suffix}`);
     const html = await res.text();
-    assert.ok(html.includes("Admin Dashboard"), `${route} renders Admin Dashboard header`);
+    assert.ok(html.includes("Admin Dashboard"), `${ADMIN_BASE}${suffix} renders Admin Dashboard header`);
+    assert.ok(html.includes('content="noindex, nofollow, noarchive"'), "Private noindex meta tag present");
   }
 
-  // Extract admin's own userId from navbar profile link
-  const usersRes = await fetch(`${BASE}/admin/users?q=admin%40gmail.com`, {
+  const usersRes = await fetch(`${ADMIN_BASE}/users?q=admin%40gmail.com`, {
     headers: { Cookie: admin.cookie },
   });
   const usersHtml = await usersRes.text();
-  const selfMatch = usersHtml.match(/action="\/admin\/users\/(\d+)\/role"/);
+  const selfMatch = usersHtml.match(new RegExp(`action="${ADMIN_BASE_PATH}/users/(\\d+)/role"`));
   assert.ok(selfMatch, "Admin user row rendered");
   const adminId = selfMatch[1];
 
-  // Self-demotion guardrail (PRG redirect with error flash)
-  const demoteSelfRes = await fetch(`${BASE}/admin/users/${adminId}/role`, {
+  const demoteSelfRes = await fetch(`${ADMIN_BASE}/users/${adminId}/role`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Cookie: admin.cookie,
     },
-    body: new URLSearchParams({ _csrf: admin.csrf, role: "USER", returnTo: "/admin/users" }),
+    body: new URLSearchParams({ _csrf: admin.csrf, role: "USER", returnTo: `${ADMIN_BASE_PATH}/users` }),
     redirect: "manual",
   });
   assert.equal(demoteSelfRes.status, 302);
-  const afterDemoteHtml = await (await fetch(`${BASE}/admin/users`, { headers: { Cookie: admin.cookie } })).text();
+  const afterDemoteHtml = await (await fetch(`${ADMIN_BASE}/users`, { headers: { Cookie: admin.cookie } })).text();
   assert.ok(afterDemoteHtml.includes("You cannot demote your own admin account."));
 
-  // Self-deletion guardrail (PRG redirect with error flash)
-  const deleteSelfRes = await fetch(`${BASE}/admin/users/${adminId}/delete`, {
+  const deleteSelfRes = await fetch(`${ADMIN_BASE}/users/${adminId}/delete`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Cookie: admin.cookie,
     },
-    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: "/admin/users" }),
+    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: `${ADMIN_BASE_PATH}/users` }),
     redirect: "manual",
   });
   assert.equal(deleteSelfRes.status, 302);
-  const afterDeleteHtml = await (await fetch(`${BASE}/admin/users`, { headers: { Cookie: admin.cookie } })).text();
+  const afterDeleteHtml = await (await fetch(`${ADMIN_BASE}/users`, { headers: { Cookie: admin.cookie } })).text();
   assert.ok(afterDeleteHtml.includes("You cannot delete your own active admin account."));
 });
 
@@ -192,7 +242,7 @@ test("Admin end-to-end moderation: report triage, post visibility, comment delet
   const testEmail = `admintest${uniqueSuffix}@gmail.com`;
   const testName = `Admin Test ${uniqueSuffix}`;
 
-  // 1. Register a disposable user
+  // 1. Register a disposable user on public site
   const regPage = await fetch(`${BASE}/auth/register`);
   const regHtml = await regPage.text();
   const regCookie = mergeCookies(
@@ -218,8 +268,8 @@ test("Admin end-to-end moderation: report triage, post visibility, comment delet
   });
   assert.equal(regRes.status, 302);
 
-  // 2. Disposable user creates a post and a comment
-  const testUser = await loginAs(testEmail, "password123");
+  // 2. Disposable user creates a post on public site
+  const testUser = await loginPublicAs(testEmail, "password123");
   const postTitle = `Moderation Test Post ${uniqueSuffix}`;
   const createPostRes = await fetch(`${BASE}/posts`, {
     method: "POST",
@@ -238,18 +288,18 @@ test("Admin end-to-end moderation: report triage, post visibility, comment delet
   });
   assert.equal(createPostRes.status, 302);
 
-  // Find the newly created post ID
-  const admin = await loginAs("admin@gmail.com", "123456");
-  const adminPostsRes = await fetch(`${BASE}/admin/posts?q=${encodeURIComponent(postTitle)}`, {
+  // Find the newly created post ID on private admin console
+  const admin = await loginAdminConsole("admin@gmail.com", "123456");
+  const adminPostsRes = await fetch(`${ADMIN_BASE}/posts?q=${encodeURIComponent(postTitle)}`, {
     headers: { Cookie: admin.cookie },
   });
   const adminPostsHtml = await adminPostsRes.text();
-  const postMatch = adminPostsHtml.match(/action="\/admin\/posts\/(\d+)\/visibility"/);
-  assert.ok(postMatch, "Newly created post appears in /admin/posts");
+  const postMatch = adminPostsHtml.match(new RegExp(`action="${ADMIN_BASE_PATH}/posts/(\\d+)/visibility"`));
+  assert.ok(postMatch, "Newly created post appears in private admin posts");
   const postId = postMatch[1];
 
-  // 3. Another user (sulin) reports the post & adds a comment
-  const sulin = await loginAs("sulin@gmail.com", "123456");
+  // 3. Another user (sulin) reports the post & adds a comment on public site
+  const sulin = await loginPublicAs("sulin@gmail.com", "123456");
   const reportRes = await fetch(`${BASE}/posts/${postId}/report`, {
     method: "POST",
     headers: {
@@ -272,93 +322,256 @@ test("Admin end-to-end moderation: report triage, post visibility, comment delet
   });
   assert.equal(commentRes.status, 302);
 
-  // 4. Admin sees report in /admin/reports and dismisses it
-  const reportsRes = await fetch(`${BASE}/admin/reports?q=${encodeURIComponent(postTitle)}`, {
+  // 4. Admin sees report in private queue and dismisses it
+  const reportsRes = await fetch(`${ADMIN_BASE}/reports?q=${encodeURIComponent(postTitle)}`, {
     headers: { Cookie: admin.cookie },
   });
   const reportsHtml = await reportsRes.text();
-  assert.ok(reportsHtml.includes(postTitle), "Reported post appears in /admin/reports");
+  assert.ok(reportsHtml.includes(postTitle), "Reported post appears in private reports queue");
 
-  const dismissRes = await fetch(`${BASE}/admin/reports/posts/${postId}/dismiss`, {
+  const dismissRes = await fetch(`${ADMIN_BASE}/reports/posts/${postId}/dismiss`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Cookie: admin.cookie,
     },
-    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: "/admin/reports" }),
+    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: `${ADMIN_BASE_PATH}/reports` }),
     redirect: "manual",
   });
   assert.equal(dismissRes.status, 302);
 
   // 5. Admin toggles post visibility to ONLY_ME
-  const hideRes = await fetch(`${BASE}/admin/posts/${postId}/visibility`, {
+  const hideRes = await fetch(`${ADMIN_BASE}/posts/${postId}/visibility`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Cookie: admin.cookie,
     },
-    body: new URLSearchParams({ _csrf: admin.csrf, visibility: "ONLY_ME", returnTo: "/admin/posts" }),
+    body: new URLSearchParams({ _csrf: admin.csrf, visibility: "ONLY_ME", returnTo: `${ADMIN_BASE_PATH}/posts` }),
     redirect: "manual",
   });
   assert.equal(hideRes.status, 302);
 
   // 6. Admin finds and deletes the test comment
-  const commentsRes = await fetch(`${BASE}/admin/comments?q=${encodeURIComponent(commentText)}`, {
+  const commentsRes = await fetch(`${ADMIN_BASE}/comments?q=${encodeURIComponent(commentText)}`, {
     headers: { Cookie: admin.cookie },
   });
   const commentsHtml = await commentsRes.text();
-  const commentMatch = commentsHtml.match(/action="\/admin\/comments\/(\d+)\/delete"/);
-  assert.ok(commentMatch, "Comment appears in /admin/comments");
-  const delCommentRes = await fetch(`${BASE}/admin/comments/${commentMatch[1]}/delete`, {
+  const commentMatch = commentsHtml.match(new RegExp(`action="${ADMIN_BASE_PATH}/comments/(\\d+)/delete"`));
+  assert.ok(commentMatch, "Comment appears in private admin comments");
+  const delCommentRes = await fetch(`${ADMIN_BASE}/comments/${commentMatch[1]}/delete`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Cookie: admin.cookie,
     },
-    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: "/admin/comments" }),
+    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: `${ADMIN_BASE_PATH}/comments` }),
     redirect: "manual",
   });
   assert.equal(delCommentRes.status, 302);
 
-  // 7. Admin promotes then demotes the disposable user, then deletes them (cleaning up user + post)
-  const usersRes = await fetch(`${BASE}/admin/users?q=${encodeURIComponent(testEmail)}`, {
+  // 7. Admin promotes then demotes the disposable user, then deletes them
+  const usersRes = await fetch(`${ADMIN_BASE}/users?q=${encodeURIComponent(testEmail)}`, {
     headers: { Cookie: admin.cookie },
   });
   const usersHtml = await usersRes.text();
-  const userMatch = usersHtml.match(/action="\/admin\/users\/(\d+)\/delete"/);
-  assert.ok(userMatch, "Disposable user appears in /admin/users");
+  const userMatch = usersHtml.match(new RegExp(`action="${ADMIN_BASE_PATH}/users/(\\d+)/delete"`));
+  assert.ok(userMatch, "Disposable user appears in private admin users");
   const targetUserId = userMatch[1];
 
-  const promoteRes = await fetch(`${BASE}/admin/users/${targetUserId}/role`, {
+  const promoteRes = await fetch(`${ADMIN_BASE}/users/${targetUserId}/role`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Cookie: admin.cookie,
     },
-    body: new URLSearchParams({ _csrf: admin.csrf, role: "ADMIN", returnTo: "/admin/users" }),
+    body: new URLSearchParams({ _csrf: admin.csrf, role: "ADMIN", returnTo: `${ADMIN_BASE_PATH}/users` }),
     redirect: "manual",
   });
   assert.equal(promoteRes.status, 302);
 
-  const demoteRes = await fetch(`${BASE}/admin/users/${targetUserId}/role`, {
+  const demoteRes = await fetch(`${ADMIN_BASE}/users/${targetUserId}/role`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Cookie: admin.cookie,
     },
-    body: new URLSearchParams({ _csrf: admin.csrf, role: "USER", returnTo: "/admin/users" }),
+    body: new URLSearchParams({ _csrf: admin.csrf, role: "USER", returnTo: `${ADMIN_BASE_PATH}/users` }),
     redirect: "manual",
   });
   assert.equal(demoteRes.status, 302);
 
-  const delUserRes = await fetch(`${BASE}/admin/users/${targetUserId}/delete`, {
+  const delUserRes = await fetch(`${ADMIN_BASE}/users/${targetUserId}/delete`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Cookie: admin.cookie,
     },
-    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: "/admin/users" }),
+    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: `${ADMIN_BASE_PATH}/users` }),
     redirect: "manual",
   });
   assert.equal(delUserRes.status, 302);
+});
+
+test("QA Security: CSP, noindex, HttpOnly cookie, CSRF enforcement, and session isolation", async () => {
+  const loginPageRes = await fetch(`${ADMIN_BASE}/login`);
+  const csp = loginPageRes.headers.get("content-security-policy") || "";
+  assert.ok(csp.includes("default-src 'self'"), "Private admin CSP must be set");
+  assert.ok(!csp.includes("script-src 'self' 'unsafe-inline'"), "Private admin script-src must not allow unsafe-inline");
+  assert.match(loginPageRes.headers.get("x-robots-tag") || "", /noindex/i);
+  assert.match(loginPageRes.headers.get("cache-control") || "", /no-store/i);
+
+  const setCookies = loginPageRes.headers.getSetCookie?.() || [loginPageRes.headers.get("set-cookie") || ""];
+  const adminSidCookie = setCookies.find((c) => c.startsWith("admin_console.sid="));
+  assert.ok(adminSidCookie, "Private admin sets isolated admin_console.sid cookie");
+  assert.match(adminSidCookie, /HttpOnly/i);
+  assert.match(adminSidCookie, /SameSite=Lax/i);
+
+  // CSRF blocks POST without token on private admin port
+  const csrfLoginRes = await fetch(`${ADMIN_BASE}/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body: new URLSearchParams({ email: "admin@gmail.com", password: "123456" }),
+  });
+  assert.equal(csrfLoginRes.status, 403);
+
+  // Public site admin session (connect.sid) does NOT authenticate on private admin port
+  const publicAdmin = await loginPublicAs("admin@gmail.com", "123456");
+  const crossPortRes = await fetch(ADMIN_BASE, {
+    headers: { Cookie: publicAdmin.cookie },
+    redirect: "manual",
+  });
+  assert.equal(crossPortRes.status, 302);
+  assert.equal(crossPortRes.headers.get("location"), `${ADMIN_BASE_PATH}/login`);
+});
+
+test("QA Auth & Logout: invalid credentials return 400/401 and logout invalidates session", async () => {
+  const loginPageRes = await fetch(`${ADMIN_BASE}/login`);
+  const loginHtml = await loginPageRes.text();
+  const cookie = mergeCookies(
+    "",
+    loginPageRes.headers.getSetCookie?.() || loginPageRes.headers.get("set-cookie"),
+  );
+  const csrf = extractCsrfToken(loginHtml);
+
+  const emptyRes = await fetch(`${ADMIN_BASE}/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ _csrf: csrf, email: "", password: "" }),
+  });
+  assert.equal(emptyRes.status, 400);
+
+  const badPassRes = await fetch(`${ADMIN_BASE}/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ _csrf: csrf, email: "admin@gmail.com", password: "wrongpassword" }),
+  });
+  assert.equal(badPassRes.status, 401);
+
+  const admin = await loginAdminConsole("admin@gmail.com", "123456");
+  const logoutRes = await fetch(`${ADMIN_BASE}/logout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf }),
+    redirect: "manual",
+  });
+  assert.equal(logoutRes.status, 302);
+  assert.equal(logoutRes.headers.get("location"), `${ADMIN_BASE_PATH}/login`);
+
+  const afterLogoutRes = await fetch(ADMIN_BASE, {
+    headers: { Cookie: admin.cookie },
+    redirect: "manual",
+  });
+  assert.equal(afterLogoutRes.status, 302);
+  assert.equal(afterLogoutRes.headers.get("location"), `${ADMIN_BASE_PATH}/login`);
+});
+
+test("QA Boundaries & Resilience: invalid IDs, 404s, open-redirect prevention, pagination & Unicode search", async () => {
+  const admin = await loginAdminConsole("admin@gmail.com", "123456");
+
+  // Invalid IDs / enums -> PRG 302 redirect with error flash
+  const invalidRoleRes = await fetch(`${ADMIN_BASE}/users/abc/role`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf, role: "SUPERADMIN" }),
+    redirect: "manual",
+  });
+  assert.equal(invalidRoleRes.status, 302);
+  assert.equal(invalidRoleRes.headers.get("location"), `${ADMIN_BASE_PATH}/users`);
+  const afterInvalidRoleHtml = await (await fetch(`${ADMIN_BASE}/users`, { headers: { Cookie: admin.cookie } })).text();
+  assert.ok(afterInvalidRoleHtml.includes("Invalid user or role selection."));
+
+  const invalidVisRes = await fetch(`${ADMIN_BASE}/posts/0/visibility`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf, visibility: "DRAFT" }),
+    redirect: "manual",
+  });
+  assert.equal(invalidVisRes.status, 302);
+  assert.equal(invalidVisRes.headers.get("location"), `${ADMIN_BASE_PATH}/posts`);
+
+  // Non-existent IDs -> PRG 302 redirect with Not Found flash
+  const missingPostRes = await fetch(`${ADMIN_BASE}/posts/99999999/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf }),
+    redirect: "manual",
+  });
+  assert.equal(missingPostRes.status, 302);
+  const afterMissingPostHtml = await (await fetch(`${ADMIN_BASE}/posts`, { headers: { Cookie: admin.cookie } })).text();
+  assert.ok(afterMissingPostHtml.includes("Post not found."));
+
+  const missingCommentRes = await fetch(`${ADMIN_BASE}/comments/99999999/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf }),
+    redirect: "manual",
+  });
+  assert.equal(missingCommentRes.status, 302);
+  const afterMissingCommentHtml = await (await fetch(`${ADMIN_BASE}/comments`, { headers: { Cookie: admin.cookie } })).text();
+  assert.ok(afterMissingCommentHtml.includes("Comment not found."));
+
+  // Open-redirect prevention on returnTo
+  const evilRedirectRes = await fetch(`${ADMIN_BASE}/posts/99999999/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: "https://evil.example.com" }),
+    redirect: "manual",
+  });
+  assert.equal(evilRedirectRes.headers.get("location"), `${ADMIN_BASE_PATH}/posts`);
+
+  const protoRelRedirectRes = await fetch(`${ADMIN_BASE}/posts/99999999/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: "//evil.example.com" }),
+    redirect: "manual",
+  });
+  assert.equal(protoRelRedirectRes.headers.get("location"), `${ADMIN_BASE_PATH}/posts`);
+
+  // Pagination & Unicode/special-char search boundaries -> 200 OK
+  for (const query of ["?page=0", "?page=-5", "?page=999999", "?page=abc", `?q=${encodeURIComponent("%_'\"✨no-match")}`]) {
+    for (const tab of ["/users", "/posts", "/comments", "/reports"]) {
+      const res = await fetch(`${ADMIN_BASE}${tab}${query}`, { headers: { Cookie: admin.cookie } });
+      assert.equal(res.status, 200, `Expected 200 OK for ${tab}${query}`);
+    }
+  }
+});
+
+test("QA Pagination Filter & Title Sort work across all admin tables", async () => {
+  const admin = await loginAdminConsole("admin@gmail.com", "123456");
+
+  for (const tab of ["/users", "/posts", "/comments", "/reports"]) {
+    for (const sort of ["title_asc", "title_desc"]) {
+      const res = await fetch(`${ADMIN_BASE}${tab}?limit=5&sort=${sort}`, {
+        headers: { Cookie: admin.cookie },
+      });
+      assert.equal(res.status, 200, `Expected 200 OK for ${tab}?limit=5&sort=${sort}`);
+      const html = await res.text();
+      assert.ok(html.includes(`value="5" selected`), `${tab} preserves limit=5 selection`);
+      assert.ok(html.includes(`value="${sort}" selected`), `${tab} preserves sort=${sort} selection`);
+    }
+  }
 });
