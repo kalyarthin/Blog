@@ -440,15 +440,6 @@
                 <span><%= displayUsername %></span>
               </button>
               <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-4 p-2 mt-2" style="min-width: 190px;">
-                <% if (typeof role !== "undefined" && role === "ADMIN") { %>
-                  <li>
-                    <a class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2 fw-semibold text-brand-rose" href="/admin">
-                      <i class="bi bi-shield-lock"></i>
-                      <span><%= tr("nav.adminDashboard", "Admin Dashboard") %></span>
-                    </a>
-                  </li>
-                  <li><hr class="dropdown-divider my-1 opacity-25" /></li>
-                <% } %>
                 <li>
                   <a class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" href="/profile/<%= userId %>">
                     <i class="bi bi-person text-brand-rose"></i>

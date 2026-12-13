@@ -1,312 +1,299 @@
 <!DOCTYPE html>
 <html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
   <head>
-    <%- include('../partials/head') %>
+    <%- include('partials/adminHead') %>
   </head>
-  <body class="editorial-body d-flex flex-column min-vh-100">
-    <%- include('../partials/navbar') %>
+  <body class="adm-body">
     <%
-      const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+      const basePath = typeof adminBasePath === "string" && adminBasePath ? adminBasePath : "/private-admin";
       const trCat = typeof tCat === "function" ? tCat : (c) => c;
       const { kpis, activitySeries, maxDailyActivity, categoryBreakdown, topPosts, recentUsers, recentReportedPosts } = overview;
     %>
+    <%- include('partials/adminShellStart') %>
 
-    <main id="main-content" class="flex-grow-1 py-4 py-md-5">
-      <div class="container editorial-max">
-        <%- include('../partials/message') %>
-        <%- include('partials/adminNav') %>
-
-        <!-- KPI Summary Row -->
-        <div class="row g-3 mb-4">
-          <div class="col-12 col-sm-6 col-xl-3">
-            <div class="admin-kpi-card h-100">
-              <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="small fw-semibold text-secondary"><%= tr("admin.kpiUsers", "Total Members") %></span>
-                <span class="admin-kpi-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
-              </div>
-              <div class="editorial-serif h2 fw-bold text-dark mb-1"><%= kpis.totalUsers %></div>
-              <div class="small text-secondary">
-                <span class="text-brand-rose fw-semibold">+<%= kpis.newUsers7d %></span> this week · <%= kpis.adminCount %> admin(s)
-              </div>
-            </div>
+    <!-- 2026 Bento KPI Strip -->
+    <section class="row g-3 mb-4" aria-label="Key metrics">
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="adm-card adm-kpi-card">
+          <div class="adm-kpi-head">
+            <span class="adm-kpi-label">Total Members</span>
+            <span class="adm-kpi-icon"><i class="bi bi-people-fill" aria-hidden="true"></i></span>
           </div>
-
-          <div class="col-12 col-sm-6 col-xl-3">
-            <div class="admin-kpi-card h-100">
-              <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="small fw-semibold text-secondary"><%= tr("admin.kpiPosts", "Total Stories") %></span>
-                <span class="admin-kpi-icon"><i class="bi bi-journal-text" aria-hidden="true"></i></span>
-              </div>
-              <div class="editorial-serif h2 fw-bold text-dark mb-1"><%= kpis.totalPosts %></div>
-              <div class="small text-secondary">
-                <span class="text-brand-rose fw-semibold">+<%= kpis.newPosts7d %></span> this week · <%= kpis.publicPosts %> public / <%= kpis.onlyMePosts %> private
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 col-sm-6 col-xl-3">
-            <div class="admin-kpi-card h-100">
-              <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="small fw-semibold text-secondary"><%= tr("admin.kpiEngagement", "Total Engagement") %></span>
-                <span class="admin-kpi-icon"><i class="bi bi-heart" aria-hidden="true"></i></span>
-              </div>
-              <div class="editorial-serif h2 fw-bold text-dark mb-1"><%= kpis.totalEngagement %></div>
-              <div class="small text-secondary">
-                <%= kpis.totalLikes %> loves · <%= kpis.totalComments %> comments · <%= kpis.totalSaves %> saves
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 col-sm-6 col-xl-3">
-            <div class="admin-kpi-card h-100">
-              <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="small fw-semibold text-secondary"><%= tr("admin.kpiReports", "Reported Posts") %></span>
-                <span class="admin-kpi-icon"><i class="bi bi-flag" aria-hidden="true"></i></span>
-              </div>
-              <div class="editorial-serif h2 fw-bold <%= kpis.reportedPostsCount > 0 ? 'text-danger' : 'text-dark' %> mb-1">
-                <%= kpis.reportedPostsCount %>
-              </div>
-              <div class="small text-secondary">
-                <%= kpis.totalReports %> total flag(s) ·
-                <a href="/admin/reports" class="text-brand-rose fw-semibold text-decoration-none">
-                  <%= tr("admin.viewQueue", "Open Queue") %>
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Charts Row -->
-        <div class="row g-4 mb-4">
-          <div class="col-lg-8">
-            <section class="admin-surface-card p-4 h-100" aria-labelledby="activityChartHeading">
-              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                <div>
-                  <h2 id="activityChartHeading" class="editorial-serif h5 fw-bold text-dark mb-0">
-                    <%= tr("admin.activityTitle", "14-Day Activity") %>
-                  </h2>
-                  <p class="small text-secondary mb-0">
-                    <%= tr("admin.activitySubtitle", "Daily posts, comments, and loves across the community") %>
-                  </p>
-                </div>
-                <div class="d-flex align-items-center gap-3 small text-secondary">
-                  <span class="d-inline-flex align-items-center gap-1">
-                    <span class="d-inline-block rounded-1" style="width: 10px; height: 10px; background: var(--brand-rose);"></span>
-                    Posts &amp; Comments
-                  </span>
-                  <span class="d-inline-flex align-items-center gap-1">
-                    <span class="d-inline-block rounded-1" style="width: 10px; height: 10px; background: var(--brand-soft-strong);"></span>
-                    Loves
-                  </span>
-                </div>
-              </div>
-
-              <%
-                const svgWidth = 640;
-                const svgHeight = 200;
-                const padLeft = 24;
-                const padRight = 12;
-                const padTop = 16;
-                const padBottom = 28;
-                const plotWidth = svgWidth - padLeft - padRight;
-                const plotHeight = svgHeight - padTop - padBottom;
-                const colStep = plotWidth / Math.max(1, activitySeries.length);
-                const barWidth = Math.max(12, Math.min(28, colStep * 0.58));
-              %>
-              <svg
-                viewBox="0 0 <%= svgWidth %> <%= svgHeight %>"
-                class="admin-chart-svg"
-                role="img"
-                aria-label="14-day community activity bar chart"
-              >
-                <line x1="<%= padLeft %>" y1="<%= padTop + plotHeight %>" x2="<%= svgWidth - padRight %>" y2="<%= padTop + plotHeight %>" stroke="var(--editorial-divider)" stroke-width="1" />
-                <line x1="<%= padLeft %>" y1="<%= padTop + plotHeight / 2 %>" x2="<%= svgWidth - padRight %>" y2="<%= padTop + plotHeight / 2 %>" stroke="var(--editorial-divider)" stroke-dasharray="3 3" stroke-width="1" />
-                <% activitySeries.forEach((day, idx) => { %>
-                  <%
-                    const x = padLeft + idx * colStep + (colStep - barWidth) / 2;
-                    const primaryCount = day.posts + day.comments;
-                    const likesCount = day.likes;
-                    const primaryH = Math.round((primaryCount / maxDailyActivity) * plotHeight);
-                    const likesH = Math.round((likesCount / maxDailyActivity) * plotHeight);
-                    const totalH = Math.min(plotHeight, primaryH + likesH);
-                    const baseY = padTop + plotHeight;
-                  %>
-                  <g>
-                    <title><%= day.label %>: <%= day.posts %> posts, <%= day.comments %> comments, <%= day.likes %> loves</title>
-                    <% if (totalH > 0) { %>
-                      <rect
-                        x="<%= x.toFixed(1) %>"
-                        y="<%= (baseY - totalH).toFixed(1) %>"
-                        width="<%= barWidth.toFixed(1) %>"
-                        height="<%= totalH %>"
-                        rx="4"
-                        fill="var(--brand-soft-strong)"
-                      />
-                      <% if (primaryH > 0) { %>
-                        <rect
-                          x="<%= x.toFixed(1) %>"
-                          y="<%= (baseY - primaryH).toFixed(1) %>"
-                          width="<%= barWidth.toFixed(1) %>"
-                          height="<%= primaryH %>"
-                          rx="4"
-                          fill="var(--brand-rose)"
-                        />
-                      <% } %>
-                    <% } else { %>
-                      <rect
-                        x="<%= x.toFixed(1) %>"
-                        y="<%= baseY - 2 %>"
-                        width="<%= barWidth.toFixed(1) %>"
-                        height="2"
-                        rx="1"
-                        fill="var(--editorial-divider)"
-                      />
-                    <% } %>
-                    <% if (idx % 2 === 0 || idx === activitySeries.length - 1) { %>
-                      <text
-                        x="<%= (x + barWidth / 2).toFixed(1) %>"
-                        y="<%= svgHeight - 8 %>"
-                        text-anchor="middle"
-                        class="admin-chart-label"
-                      ><%= day.label %></text>
-                    <% } %>
-                  </g>
-                <% }) %>
-              </svg>
-            </section>
-          </div>
-
-          <div class="col-lg-4">
-            <section class="admin-surface-card p-4 h-100" aria-labelledby="categoryBreakdownHeading">
-              <h2 id="categoryBreakdownHeading" class="editorial-serif h5 fw-bold text-dark mb-3">
-                <%= tr("admin.categoriesTitle", "Category Distribution") %>
-              </h2>
-              <div class="d-flex flex-column gap-3">
-                <% categoryBreakdown.forEach((item) => { %>
-                  <div>
-                    <div class="d-flex justify-content-between small mb-1">
-                      <span class="fw-semibold text-dark"><%= trCat(item.category) %></span>
-                      <span class="text-secondary"><%= item.count %> (<%= item.sharePercent %>%)</span>
-                    </div>
-                    <div class="admin-bar-track">
-                      <div class="admin-bar-fill" style="width: <%= item.sharePercent %>%;"></div>
-                    </div>
-                  </div>
-                <% }) %>
-              </div>
-            </section>
-          </div>
-        </div>
-
-        <!-- Bottom Action & Summary Panels -->
-        <div class="row g-4">
-          <div class="col-lg-4">
-            <section class="admin-surface-card p-4 h-100">
-              <div class="d-flex align-items-center justify-content-between mb-3">
-                <h2 class="editorial-serif h5 fw-bold text-dark mb-0">
-                  <%= tr("admin.openReportsTitle", "Reports Needing Review") %>
-                </h2>
-                <a href="/admin/reports" class="small text-brand-rose fw-semibold text-decoration-none">
-                  <%= tr("admin.viewQueue", "Open Queue") %>
-                </a>
-              </div>
-              <% if (recentReportedPosts.length === 0) { %>
-                <p class="small text-secondary mb-0">
-                  <i class="bi bi-check-circle text-success me-1" aria-hidden="true"></i>
-                  <%= tr("admin.emptyReports", "All clear — no reported posts require attention.") %>
-                </p>
-              <% } else { %>
-                <div class="d-flex flex-column gap-3">
-                  <% recentReportedPosts.forEach((post) => { %>
-                    <div class="d-flex align-items-start justify-content-between gap-2 pb-2 editorial-divider-bottom">
-                      <div class="min-w-0">
-                        <a href="/admin/reports" class="small fw-semibold text-dark text-decoration-none d-block text-truncate">
-                          <%= post.title %>
-                        </a>
-                        <span class="small text-secondary">by <%= formatName(post.author.username) %></span>
-                      </div>
-                      <span class="badge rounded-pill bg-danger-subtle text-danger flex-shrink-0">
-                        <%= post._count.reports %> flag(s)
-                      </span>
-                    </div>
-                  <% }) %>
-                </div>
-              <% } %>
-            </section>
-          </div>
-
-          <div class="col-lg-4">
-            <section class="admin-surface-card p-4 h-100">
-              <div class="d-flex align-items-center justify-content-between mb-3">
-                <h2 class="editorial-serif h5 fw-bold text-dark mb-0">
-                  <%= tr("admin.topPostsTitle", "Top Performing Stories") %>
-                </h2>
-                <a href="/admin/posts?sort=most_liked" class="small text-brand-rose fw-semibold text-decoration-none">View all</a>
-              </div>
-              <% if (topPosts.length === 0) { %>
-                <p class="small text-secondary mb-0">No posts published yet.</p>
-              <% } else { %>
-                <div class="d-flex flex-column gap-3">
-                  <% topPosts.forEach((post) => { %>
-                    <div class="d-flex align-items-start justify-content-between gap-2 pb-2 editorial-divider-bottom">
-                      <div class="min-w-0">
-                        <a href="/posts/<%= post.id %>" class="small fw-semibold text-dark text-decoration-none d-block text-truncate">
-                          <%= post.title %>
-                        </a>
-                        <span class="small text-secondary">
-                          <%= formatName(post.author.username) %> · <%= trCat(post.category) %>
-                        </span>
-                      </div>
-                      <span class="badge rounded-pill badge-fashion-category flex-shrink-0">
-                        <i class="bi bi-heart-fill me-1" aria-hidden="true"></i><%= post._count.likes %>
-                      </span>
-                    </div>
-                  <% }) %>
-                </div>
-              <% } %>
-            </section>
-          </div>
-
-          <div class="col-lg-4">
-            <section class="admin-surface-card p-4 h-100">
-              <div class="d-flex align-items-center justify-content-between mb-3">
-                <h2 class="editorial-serif h5 fw-bold text-dark mb-0">
-                  <%= tr("admin.recentUsersTitle", "Newest Members") %>
-                </h2>
-                <a href="/admin/users" class="small text-brand-rose fw-semibold text-decoration-none">Manage</a>
-              </div>
-              <div class="d-flex flex-column gap-3">
-                <% recentUsers.forEach((member) => { %>
-                  <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2 min-w-0">
-                      <img
-                        src="<%= member.avatarUrl || '/images/avatar-3.jpg' %>"
-                        alt="<%= formatName(member.username) %>"
-                        width="34"
-                        height="34"
-                        class="rounded-circle object-fit-cover flex-shrink-0"
-                        onerror="this.src='/images/avatar-3.jpg'"
-                      />
-                      <div class="min-w-0">
-                        <a href="/profile/<%= member.id %>" class="small fw-semibold text-dark text-decoration-none d-block text-truncate">
-                          <%= formatName(member.username) %>
-                        </a>
-                        <div class="small text-secondary text-truncate"><%= member.email %></div>
-                      </div>
-                    </div>
-                    <span class="badge rounded-pill <%= member.role === 'ADMIN' ? 'btn-brand-rose' : 'badge-fashion-category' %>">
-                      <%= member.role %>
-                    </span>
-                  </div>
-                <% }) %>
-              </div>
-            </section>
+          <div class="adm-kpi-value"><%= kpis.totalUsers %></div>
+          <div class="adm-kpi-foot">
+            <span class="adm-trend-pill">+<%= kpis.newUsers7d %> / 7d</span>
+            <span><%= kpis.adminCount %> admin(s)</span>
           </div>
         </div>
       </div>
-    </main>
 
-    <%- include('../partials/confirmDeleteModal') %>
-    <%- include('../partials/footer') %>
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="adm-card adm-kpi-card">
+          <div class="adm-kpi-head">
+            <span class="adm-kpi-label">Total Stories</span>
+            <span class="adm-kpi-icon is-success"><i class="bi bi-journal-richtext" aria-hidden="true"></i></span>
+          </div>
+          <div class="adm-kpi-value"><%= kpis.totalPosts %></div>
+          <div class="adm-kpi-foot">
+            <span class="adm-trend-pill">+<%= kpis.newPosts7d %> / 7d</span>
+            <span><%= kpis.publicPosts %> public · <%= kpis.onlyMePosts %> hidden</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="adm-card adm-kpi-card">
+          <div class="adm-kpi-head">
+            <span class="adm-kpi-label">Total Engagement</span>
+            <span class="adm-kpi-icon is-warning"><i class="bi bi-heart-fill" aria-hidden="true"></i></span>
+          </div>
+          <div class="adm-kpi-value"><%= kpis.totalEngagement %></div>
+          <div class="adm-kpi-foot">
+            <span><%= kpis.totalLikes %> loves · <%= kpis.totalComments %> comments · <%= kpis.totalSaves %> saves</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="adm-card adm-kpi-card">
+          <div class="adm-kpi-head">
+            <span class="adm-kpi-label">Moderation Queue</span>
+            <span class="adm-kpi-icon <%= kpis.reportedPostsCount > 0 ? 'is-danger' : 'is-success' %>">
+              <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+            </span>
+          </div>
+          <div class="adm-kpi-value" style="<%= kpis.reportedPostsCount > 0 ? 'color: var(--adm-danger);' : '' %>">
+            <%= kpis.reportedPostsCount %>
+          </div>
+          <div class="adm-kpi-foot">
+            <span><%= kpis.totalReports %> flag(s)</span>
+            <a href="<%= basePath %>/reports" class="fw-semibold text-decoration-none" style="color: var(--adm-accent);">
+              Open Queue →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bento Analytics Row -->
+    <section class="row g-3 mb-4">
+      <div class="col-lg-8">
+        <div class="adm-card p-4 h-100">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+              <h2 class="h6 fw-bold mb-1">14-Day Community Telemetry</h2>
+              <p class="small mb-0" style="color: var(--adm-text-muted);">
+                Daily stories, comments, and loves across the platform
+              </p>
+            </div>
+            <div class="d-flex align-items-center gap-3 small" style="color: var(--adm-text-muted);">
+              <span class="d-inline-flex align-items-center gap-2">
+                <span class="rounded-1 d-inline-block" style="width: 10px; height: 10px; background: var(--adm-accent);"></span>
+                Stories &amp; Comments
+              </span>
+              <span class="d-inline-flex align-items-center gap-2">
+                <span class="rounded-1 d-inline-block" style="width: 10px; height: 10px; background: #ec4899;"></span>
+                Loves
+              </span>
+            </div>
+          </div>
+
+          <%
+            const svgWidth = 660;
+            const svgHeight = 210;
+            const padLeft = 20;
+            const padRight = 12;
+            const padTop = 16;
+            const padBottom = 28;
+            const plotWidth = svgWidth - padLeft - padRight;
+            const plotHeight = svgHeight - padTop - padBottom;
+            const colStep = plotWidth / Math.max(1, activitySeries.length);
+            const barWidth = Math.max(14, Math.min(28, colStep * 0.56));
+          %>
+          <svg
+            viewBox="0 0 <%= svgWidth %> <%= svgHeight %>"
+            class="adm-chart-svg"
+            role="img"
+            aria-label="14-day community activity bar chart"
+          >
+            <line x1="<%= padLeft %>" y1="<%= padTop + plotHeight %>" x2="<%= svgWidth - padRight %>" y2="<%= padTop + plotHeight %>" stroke="var(--adm-border-strong)" stroke-width="1" />
+            <line x1="<%= padLeft %>" y1="<%= padTop + plotHeight / 2 %>" x2="<%= svgWidth - padRight %>" y2="<%= padTop + plotHeight / 2 %>" stroke="var(--adm-border)" stroke-dasharray="4 4" stroke-width="1" />
+            <% activitySeries.forEach((day, idx) => { %>
+              <%
+                const x = padLeft + idx * colStep + (colStep - barWidth) / 2;
+                const primaryCount = day.posts + day.comments;
+                const likesCount = day.likes;
+                const primaryH = Math.round((primaryCount / maxDailyActivity) * plotHeight);
+                const likesH = Math.round((likesCount / maxDailyActivity) * plotHeight);
+                const totalH = Math.min(plotHeight, primaryH + likesH);
+                const baseY = padTop + plotHeight;
+              %>
+              <g class="adm-chart-bar">
+                <title><%= day.label %>: <%= day.posts %> stories, <%= day.comments %> comments, <%= day.likes %> loves</title>
+                <% if (totalH > 0) { %>
+                  <rect
+                    x="<%= x.toFixed(1) %>"
+                    y="<%= (baseY - totalH).toFixed(1) %>"
+                    width="<%= barWidth.toFixed(1) %>"
+                    height="<%= totalH %>"
+                    rx="5"
+                    fill="#ec4899"
+                    fill-opacity="0.72"
+                  />
+                  <% if (primaryH > 0) { %>
+                    <rect
+                      x="<%= x.toFixed(1) %>"
+                      y="<%= (baseY - primaryH).toFixed(1) %>"
+                      width="<%= barWidth.toFixed(1) %>"
+                      height="<%= primaryH %>"
+                      rx="5"
+                      fill="var(--adm-accent)"
+                    />
+                  <% } %>
+                <% } else { %>
+                  <rect
+                    x="<%= x.toFixed(1) %>"
+                    y="<%= baseY - 3 %>"
+                    width="<%= barWidth.toFixed(1) %>"
+                    height="3"
+                    rx="1.5"
+                    fill="var(--adm-border-strong)"
+                  />
+                <% } %>
+                <% if (idx % 2 === 0 || idx === activitySeries.length - 1) { %>
+                  <text
+                    x="<%= (x + barWidth / 2).toFixed(1) %>"
+                    y="<%= svgHeight - 6 %>"
+                    text-anchor="middle"
+                    class="adm-chart-label"
+                  >
+                    <%= day.label %>
+                  </text>
+                <% } %>
+              </g>
+            <% }) %>
+          </svg>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="adm-card p-4 h-100">
+          <h2 class="h6 fw-bold mb-1">Category Distribution</h2>
+          <p class="small mb-3" style="color: var(--adm-text-muted);">Stories by editorial vertical</p>
+          <% if (categoryBreakdown.length === 0) { %>
+            <p class="small mb-0" style="color: var(--adm-text-muted);">No published stories yet.</p>
+          <% } else { %>
+            <div class="d-flex flex-column gap-3">
+              <% categoryBreakdown.slice(0, 6).forEach((item) => { %>
+                <div>
+                  <div class="d-flex align-items-center justify-content-between small mb-1">
+                    <span class="fw-semibold"><%= trCat(item.category) %></span>
+                    <span class="adm-mono" style="color: var(--adm-text-muted); font-size: 0.78rem;">
+                      <%= item.count %> (<%= item.percentage %>%)
+                    </span>
+                  </div>
+                  <div class="adm-bar-track">
+                    <div class="adm-bar-fill" style="width: <%= item.percentage %>%;"></div>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bento Operations Row -->
+    <section class="row g-3">
+      <div class="col-lg-4">
+        <div class="adm-card p-4 h-100">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h2 class="h6 fw-bold mb-0">Flagged Queue</h2>
+            <a href="<%= basePath %>/reports" class="small fw-semibold text-decoration-none" style="color: var(--adm-accent);">View all</a>
+          </div>
+          <% if (recentReportedPosts.length === 0) { %>
+            <div class="adm-subtle-box text-center py-4">
+              <i class="bi bi-shield-check fs-3 d-block mb-1" style="color: var(--adm-success);" aria-hidden="true"></i>
+              <div class="small fw-semibold">All Clear</div>
+              <div class="small" style="color: var(--adm-text-muted);">No open story reports.</div>
+            </div>
+          <% } else { %>
+            <div class="d-flex flex-column gap-2">
+              <% recentReportedPosts.forEach((post) => { %>
+                <a href="<%= basePath %>/reports" class="adm-subtle-box text-decoration-none d-flex align-items-center justify-content-between gap-2">
+                  <div class="min-w-0">
+                    <div class="small fw-semibold text-truncate" style="color: var(--adm-text);"><%= post.title %></div>
+                    <div class="small" style="color: var(--adm-text-muted);">by <%= formatName(post.author.username) %></div>
+                  </div>
+                  <span class="adm-pill is-danger flex-shrink-0">
+                    <span class="adm-pill-dot"></span><%= post._count.reports %>
+                  </span>
+                </a>
+              <% }) %>
+            </div>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="adm-card p-4 h-100">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h2 class="h6 fw-bold mb-0">Top Engaged Stories</h2>
+            <a href="<%= basePath %>/posts?sort=most_liked" class="small fw-semibold text-decoration-none" style="color: var(--adm-accent);">Explore</a>
+          </div>
+          <% if (topPosts.length === 0) { %>
+            <p class="small mb-0" style="color: var(--adm-text-muted);">No stories available.</p>
+          <% } else { %>
+            <div class="d-flex flex-column gap-2">
+              <% topPosts.forEach((post) => { %>
+                <a href="<%= basePath %>/posts?q=<%= encodeURIComponent(post.title) %>" class="adm-subtle-box text-decoration-none d-flex align-items-center justify-content-between gap-2">
+                  <div class="min-w-0">
+                    <div class="small fw-semibold text-truncate" style="color: var(--adm-text);"><%= post.title %></div>
+                    <div class="small" style="color: var(--adm-text-muted);"><%= formatName(post.author.username) %> · <%= trCat(post.category) %></div>
+                  </div>
+                  <span class="adm-mono small fw-semibold flex-shrink-0" style="color: var(--adm-accent);">
+                    ♥ <%= post._count.likes %>
+                  </span>
+                </a>
+              <% }) %>
+            </div>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="adm-card p-4 h-100">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h2 class="h6 fw-bold mb-0">Newest Members</h2>
+            <a href="<%= basePath %>/users" class="small fw-semibold text-decoration-none" style="color: var(--adm-accent);">Manage</a>
+          </div>
+          <div class="d-flex flex-column gap-2">
+            <% recentUsers.forEach((member) => { %>
+              <div class="adm-subtle-box d-flex align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <img
+                    src="<%= member.avatarUrl || '/images/avatar-3.jpg' %>"
+                    alt="<%= formatName(member.username) %>"
+                    width="32"
+                    height="32"
+                    class="rounded-circle object-fit-cover flex-shrink-0"
+                    onerror="this.src='/images/avatar-3.jpg'"
+                  />
+                  <div class="min-w-0">
+                    <div class="small fw-semibold text-truncate"><%= formatName(member.username) %></div>
+                    <div class="adm-mono text-truncate" style="font-size: 0.72rem; color: var(--adm-text-muted);"><%= member.email %></div>
+                  </div>
+                </div>
+                <span class="adm-pill <%= member.role === 'ADMIN' ? 'is-accent' : 'is-neutral' %> flex-shrink-0">
+                  <%= member.role %>
+                </span>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <%- include('partials/adminShellEnd') %>
   </body>
 </html>

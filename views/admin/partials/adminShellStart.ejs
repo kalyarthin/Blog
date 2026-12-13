@@ -1,0 +1,143 @@
+<%
+  const basePath = typeof adminBasePath === "string" && adminBasePath ? adminBasePath : "/private-admin";
+  const activeSection = typeof adminSection === "string" ? adminSection : "overview";
+  const reportsBadge = typeof openReportsCount === "number" ? openReportsCount : 0;
+  const displayAdmin = typeof username === "string" && username ? username : "Administrator";
+  const adminAvatar = typeof avatarUrl === "string" && avatarUrl ? avatarUrl : "/images/avatar-3.jpg";
+  const sectionTitles = {
+    overview: { title: "Overview", sub: "Real-time editorial telemetry & community health" },
+    reports: { title: "Moderation Queue", sub: "Triage flagged stories and dismiss or action reports" },
+    posts: { title: "Stories & Posts", sub: "Manage story visibility, categories, and moderation" },
+    comments: { title: "Comments", sub: "Review and moderate community discussions" },
+    users: { title: "Members & Roles", sub: "Manage accounts, admin privileges, and guardrails" },
+  };
+  const meta = sectionTitles[activeSection] || sectionTitles.overview;
+  const navItems = [
+    { key: "overview", href: basePath, icon: "bi-grid-1x2-fill", label: "Overview" },
+    { key: "reports", href: `${basePath}/reports`, icon: "bi-shield-exclamation", label: "Moderation Queue", badge: reportsBadge },
+    { key: "posts", href: `${basePath}/posts`, icon: "bi-journal-richtext", label: "Stories" },
+    { key: "comments", href: `${basePath}/comments`, icon: "bi-chat-square-text", label: "Comments" },
+    { key: "users", href: `${basePath}/users`, icon: "bi-people-fill", label: "Members" },
+  ];
+%>
+<div class="adm-shell">
+  <div class="adm-sidebar-backdrop" id="admSidebarBackdrop"></div>
+
+  <aside class="adm-sidebar" id="admSidebar" aria-label="Private Admin Navigation">
+    <a href="<%= basePath %>" class="adm-brand">
+      <span class="adm-brand-mark" aria-hidden="true">
+        <i class="bi bi-shield-lock-fill"></i>
+      </span>
+      <div class="min-w-0">
+        <div class="adm-brand-title">Ops Console</div>
+        <div class="adm-brand-sub">
+          <span class="adm-live-dot" aria-hidden="true"></span>
+          <span>PRIVATE · :<%= typeof adminPort !== "undefined" ? adminPort : 4000 %></span>
+        </div>
+      </div>
+    </a>
+
+    <div class="adm-nav-label">Workspace</div>
+    <nav class="adm-nav">
+      <% navItems.forEach((item) => { %>
+        <% const isActive = activeSection === item.key; %>
+        <a
+          href="<%= item.href %>"
+          class="adm-nav-link <%= isActive ? 'is-active' : '' %>"
+          <% if (isActive) { %>aria-current="page"<% } %>
+        >
+          <span class="adm-nav-link-inner">
+            <i class="bi <%= item.icon %>" aria-hidden="true"></i>
+            <span><%= item.label %></span>
+          </span>
+          <% if (typeof item.badge === "number" && item.badge > 0) { %>
+            <span class="adm-nav-badge"><%= item.badge %></span>
+          <% } %>
+        </a>
+      <% }) %>
+    </nav>
+
+    <div class="adm-sidebar-footer">
+      <div class="adm-user-chip">
+        <img
+          src="<%= adminAvatar %>"
+          alt="<%= displayAdmin %>"
+          class="adm-user-avatar"
+          onerror="this.src='/images/avatar-3.jpg'"
+        />
+        <div class="min-w-0 flex-grow-1">
+          <div class="small fw-semibold text-truncate"><%= displayAdmin %></div>
+          <div class="adm-mono" style="font-size: 0.68rem; color: var(--adm-accent);">ROLE: ADMIN</div>
+        </div>
+      </div>
+
+      <form action="<%= basePath %>/logout" method="POST" class="m-0">
+        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+        <button type="submit" class="adm-btn adm-btn-ghost w-100">
+          <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+          <span>Sign Out</span>
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="adm-main-wrap">
+    <header class="adm-topbar">
+      <div class="adm-topbar-left">
+        <button
+          type="button"
+          class="adm-icon-btn d-lg-none"
+          id="admSidebarToggle"
+          aria-label="Open navigation menu"
+        >
+          <i class="bi bi-list fs-5"></i>
+        </button>
+        <div class="min-w-0">
+          <h1 class="adm-page-title">Admin Dashboard · <%= meta.title %></h1>
+          <p class="adm-page-sub d-none d-sm-block"><%= meta.sub %></p>
+        </div>
+      </div>
+
+      <div class="adm-topbar-actions">
+        <button
+          type="button"
+          class="adm-cmd-trigger"
+          id="admCmdOpenBtn"
+          aria-label="Open quick command palette"
+        >
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <span class="d-none d-md-inline">Quick jump...</span>
+          <kbd class="adm-kbd d-none d-sm-inline">Ctrl K</kbd>
+        </button>
+
+        <button
+          type="button"
+          class="adm-icon-btn"
+          id="admThemeToggle"
+          aria-label="Toggle light or dark theme"
+          title="Toggle theme"
+        >
+          <i class="bi bi-moon-stars" id="admThemeIcon" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content" class="adm-content">
+      <% if (typeof status !== "undefined" && status) { %>
+        <div class="adm-alert is-success" role="status">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <span><%= status %></span>
+          </div>
+          <button type="button" class="btn-close btn-sm" data-adm-dismiss-alert aria-label="Dismiss"></button>
+        </div>
+      <% } %>
+      <% if (typeof error !== "undefined" && error) { %>
+        <div class="adm-alert is-danger" role="alert">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+            <span><%= error %></span>
+          </div>
+          <button type="button" class="btn-close btn-sm" data-adm-dismiss-alert aria-label="Dismiss"></button>
+        </div>
+      <% } %>

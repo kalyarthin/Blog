@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 
 const PORT = "3098";
+const ADMIN_PORT = "4098";
 const BASE = `http://localhost:${PORT}`;
 
 let server;
@@ -36,7 +37,7 @@ function mergeCookies(existing, setCookieHeaders) {
 before(async () => {
   const isWin = process.platform === "win32";
   server = spawn("npx", ["--no-install", "tsx", "app.js"], {
-    env: { ...process.env, PORT },
+    env: { ...process.env, PORT, ADMIN_PORT },
     shell: isWin,
     detached: !isWin,
     stdio: ["ignore", "pipe", "pipe"],

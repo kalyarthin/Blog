@@ -18,7 +18,8 @@ import {
 import authRoutes from "./routes/authRoutes.js";
 import homeRoutes from "./routes/homeRoutes.js";
 import postRoutes from "./routes/postRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js";
+import { createAdminApp } from "./adminApp.js";
+import { ADMIN_BASE_PATH, ADMIN_HOST, ADMIN_PORT } from "./lib/adminConfig.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -119,11 +120,10 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Routes (MVC: routes -> controllers -> models)
+// Routes (MVC: routes -> controllers -> models) — Public Blog Only
 app.use("/", homeRoutes);
 app.use("/auth", authRoutes);
 app.use("/posts", postRoutes);
-app.use("/admin", adminRoutes);
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "localhost";
@@ -131,16 +131,23 @@ const server = app.listen(PORT, () => {
   console.log(`Server is running on http://${HOST}:${PORT}`);
 });
 
+const adminApp = createAdminApp();
+const adminServer = adminApp.listen(ADMIN_PORT, ADMIN_HOST, () => {
+  console.log(`Private Admin Dashboard is running on http://${ADMIN_HOST}:${ADMIN_PORT}${ADMIN_BASE_PATH}`);
+});
+
 let shuttingDown = false;
 async function gracefulShutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  server.close(async () => {
-    try {
-      await closeDatabasePool();
-    } finally {
-      process.exit(0);
-    }
+  server.close(() => {
+    adminServer.close(async () => {
+      try {
+        await closeDatabasePool();
+      } finally {
+        process.exit(0);
+      }
+    });
   });
 }
 

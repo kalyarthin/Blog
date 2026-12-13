@@ -6,9 +6,12 @@ import {
   changeUserRole,
   dismissPostReports,
   dismissReportItem,
+  loginAdmin,
+  logoutAdmin,
   removeComment,
   removePost,
   removeUser,
+  showAdminLogin,
   showComments,
   showOverview,
   showPosts,
@@ -18,6 +21,14 @@ import {
 
 const router = express.Router();
 
+const adminLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: "Too many sign-in attempts. Please wait a few minutes and try again.",
+});
+
 const adminMutationLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 60,
@@ -25,6 +36,10 @@ const adminMutationLimiter = rateLimit({
   legacyHeaders: false,
   message: "Too many admin actions. Please slow down and try again.",
 });
+
+router.get("/login", showAdminLogin);
+router.post("/login", adminLoginLimiter, loginAdmin);
+router.post("/logout", logoutAdmin);
 
 router.use(requireAdmin);
 

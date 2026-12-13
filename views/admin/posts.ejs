@@ -1,187 +1,196 @@
 <!DOCTYPE html>
 <html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
   <head>
-    <%- include('../partials/head') %>
+    <%- include('partials/adminHead') %>
   </head>
-  <body class="editorial-body d-flex flex-column min-vh-100">
-    <%- include('../partials/navbar') %>
+  <body class="adm-body">
     <%
-      const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+      const basePath = typeof adminBasePath === "string" && adminBasePath ? adminBasePath : "/private-admin";
       const trCat = typeof tCat === "function" ? tCat : (c) => c;
       const filters = typeof adminFilters === "object" && adminFilters ? adminFilters : {};
+      const perPageOpts = Array.isArray(pageSizeOptions) ? pageSizeOptions : [5, 10, 20, 50];
       const cats = typeof fashionCategories !== "undefined" && Array.isArray(fashionCategories) ? fashionCategories : [];
-      const currentReturnUrl = typeof currentUrl === "string" && currentUrl ? currentUrl : "/admin/posts";
+      const currentReturnUrl = typeof currentUrl === "string" && currentUrl ? currentUrl : `${basePath}/posts`;
+      const nextTitleSort = filters.sort === "title_asc" ? "title_desc" : "title_asc";
+      const titleSortParams = new URLSearchParams({
+        ...(filters.q ? { q: filters.q } : {}),
+        ...(filters.category ? { category: filters.category } : {}),
+        ...(filters.visibility ? { visibility: filters.visibility } : {}),
+        ...(filters.reported ? { reported: filters.reported } : {}),
+        ...(filters.limit ? { limit: filters.limit } : {}),
+        sort: nextTitleSort,
+      });
     %>
+    <%- include('partials/adminShellStart') %>
 
-    <main id="main-content" class="flex-grow-1 py-4 py-md-5">
-      <div class="container editorial-max">
-        <%- include('../partials/message') %>
-        <%- include('partials/adminNav') %>
-
-        <!-- Filters -->
-        <form action="/admin/posts" method="GET" class="admin-surface-card p-3 mb-4">
-          <div class="row g-2 align-items-center">
-            <div class="col-md-3">
-              <label for="adminPostSearch" class="visually-hidden">Search posts</label>
-              <input
-                type="text"
-                id="adminPostSearch"
-                name="q"
-                value="<%= filters.q || '' %>"
-                class="form-control form-control-sm rounded-pill px-3"
-                placeholder="Title or author..."
-              />
-            </div>
-            <div class="col-6 col-md-2">
-              <label for="adminPostCategory" class="visually-hidden">Category</label>
-              <select id="adminPostCategory" name="category" class="form-select form-select-sm rounded-pill">
-                <option value="">All Categories</option>
-                <% cats.forEach((cat) => { %>
-                  <option value="<%= cat %>" <%= filters.category === cat ? 'selected' : '' %>><%= trCat(cat) %></option>
-                <% }) %>
-              </select>
-            </div>
-            <div class="col-6 col-md-2">
-              <label for="adminPostVisibility" class="visually-hidden">Visibility</label>
-              <select id="adminPostVisibility" name="visibility" class="form-select form-select-sm rounded-pill">
-                <option value="">All Visibility</option>
-                <option value="PUBLIC" <%= filters.visibility === 'PUBLIC' ? 'selected' : '' %>>Public</option>
-                <option value="ONLY_ME" <%= filters.visibility === 'ONLY_ME' ? 'selected' : '' %>>Only Me</option>
-              </select>
-            </div>
-            <div class="col-6 col-md-2">
-              <label for="adminPostSort" class="visually-hidden">Sort posts</label>
-              <select id="adminPostSort" name="sort" class="form-select form-select-sm rounded-pill">
-                <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
-                <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
-                <option value="most_liked" <%= filters.sort === 'most_liked' ? 'selected' : '' %>>Most Loved</option>
-                <option value="most_reported" <%= filters.sort === 'most_reported' ? 'selected' : '' %>>Most Reported</option>
-              </select>
-            </div>
-            <div class="col-6 col-md-3 d-flex align-items-center justify-content-md-end gap-2">
-              <div class="form-check form-check-inline m-0 me-1">
-                <input
-                  class="form-check-input"
-                  type="checkbox"
-                  id="adminPostReportedOnly"
-                  name="reported"
-                  value="1"
-                  <%= filters.reported === '1' ? 'checked' : '' %>
-                />
-                <label class="form-check-label small" for="adminPostReportedOnly">Reported</label>
-              </div>
-              <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 fw-semibold">
-                <%= tr("admin.filterBtn", "Filter") %>
-              </button>
-              <a href="/admin/posts" class="btn btn-light btn-sm rounded-pill px-2 text-secondary">
-                <%= tr("admin.resetBtn", "Reset") %>
-              </a>
-            </div>
-          </div>
-        </form>
-
-        <% if (posts.length === 0) { %>
-          <div class="admin-surface-card p-5 text-center">
-            <i class="bi bi-journal-x fs-2 text-secondary opacity-50 d-block mb-2" aria-hidden="true"></i>
-            <p class="small text-secondary mb-3"><%= tr("admin.emptyPosts", "No posts match the selected filters.") %></p>
-            <a href="/admin/posts" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3">
-              <%= tr("admin.resetBtn", "Reset") %>
-            </a>
-          </div>
-        <% } else { %>
-          <div class="admin-table-wrap">
-            <table class="table admin-table align-middle">
-              <thead>
-                <tr>
-                  <th scope="col">Story</th>
-                  <th scope="col">Author</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Visibility</th>
-                  <th scope="col">Stats</th>
-                  <th scope="col" class="text-end">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% posts.forEach((post) => { %>
-                  <%
-                    const isPublic = post.visibility === "PUBLIC";
-                    const nextVisibility = isPublic ? "ONLY_ME" : "PUBLIC";
-                  %>
-                  <tr>
-                    <td style="max-width: 280px;">
-                      <a href="/posts/<%= post.id %>" class="fw-semibold text-dark text-decoration-none d-block text-truncate">
-                        <%= post.title %>
-                      </a>
-                      <div class="small text-secondary">
-                        <%= new Date(post.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) %>
-                      </div>
-                    </td>
-                    <td class="small">
-                      <a href="/profile/<%= post.author.id %>" class="text-dark text-decoration-none fw-medium">
-                        <%= formatName(post.author.username) %>
-                      </a>
-                    </td>
-                    <td>
-                      <span class="badge rounded-pill badge-fashion-category"><%= trCat(post.category) %></span>
-                    </td>
-                    <td>
-                      <span class="badge rounded-pill <%= isPublic ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' %>">
-                        <i class="bi <%= isPublic ? 'bi-globe2' : 'bi-lock' %> me-1" aria-hidden="true"></i>
-                        <%= isPublic ? 'PUBLIC' : 'ONLY_ME' %>
-                      </span>
-                    </td>
-                    <td class="small text-secondary text-nowrap">
-                      <span title="Loves"><i class="bi bi-heart me-1"></i><%= post._count.likes %></span>
-                      <span class="ms-2" title="Comments"><i class="bi bi-chat me-1"></i><%= post._count.comments %></span>
-                      <% if (post._count.reports > 0) { %>
-                        <span class="badge rounded-pill bg-danger-subtle text-danger ms-2">
-                          <i class="bi bi-flag-fill me-1"></i><%= post._count.reports %>
-                        </span>
-                      <% } %>
-                    </td>
-                    <td class="text-end">
-                      <div class="d-inline-flex align-items-center gap-2">
-                        <form
-                          action="/admin/posts/<%= post.id %>/visibility"
-                          method="POST"
-                          class="m-0"
-                          data-confirm-action
-                          data-confirm-message="Switch &quot;<%= post.title %>&quot; visibility to <%= nextVisibility %>?"
-                        >
-                          <input type="hidden" name="visibility" value="<%= nextVisibility %>" />
-                          <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
-                          <button type="submit" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3">
-                            <%= isPublic ? "Hide (Only Me)" : "Make Public" %>
-                          </button>
-                        </form>
-
-                        <form
-                          action="/admin/posts/<%= post.id %>/delete"
-                          method="POST"
-                          class="m-0"
-                          data-confirm-delete
-                          data-confirm-message="Permanently delete &quot;<%= post.title %>&quot;?"
-                        >
-                          <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
-                          <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
-                            <i class="bi bi-trash" aria-hidden="true"></i>
-                            <span class="visually-hidden">Delete post</span>
-                          </button>
-                        </form>
-                      </div>
-                    </td>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
-
-          <%- include('partials/pagination', { basePath: '/admin/posts', pagination, adminFilters: filters }) %>
-        <% } %>
+    <form action="<%= basePath %>/posts" method="GET" class="adm-card adm-filter-bar">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-2">
+          <label for="adminPostSearch" class="visually-hidden">Search stories</label>
+          <input
+            type="text"
+            id="adminPostSearch"
+            name="q"
+            value="<%= filters.q || '' %>"
+            class="adm-input"
+            placeholder="Title or author..."
+          />
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="adminPostCategory" class="visually-hidden">Category</label>
+          <select id="adminPostCategory" name="category" class="adm-select">
+            <option value="">All Categories</option>
+            <% cats.forEach((cat) => { %>
+              <option value="<%= cat %>" <%= filters.category === cat ? 'selected' : '' %>><%= trCat(cat) %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="adminPostVisibility" class="visually-hidden">Visibility</label>
+          <select id="adminPostVisibility" name="visibility" class="adm-select">
+            <option value="">All Visibility</option>
+            <option value="PUBLIC" <%= filters.visibility === 'PUBLIC' ? 'selected' : '' %>>Public</option>
+            <option value="ONLY_ME" <%= filters.visibility === 'ONLY_ME' ? 'selected' : '' %>>Only Me</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="adminPostSort" class="visually-hidden">Sort stories</label>
+          <select id="adminPostSort" name="sort" class="adm-select">
+            <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
+            <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
+            <option value="most_liked" <%= filters.sort === 'most_liked' ? 'selected' : '' %>>Most Loved</option>
+            <option value="most_reported" <%= filters.sort === 'most_reported' ? 'selected' : '' %>>Most Reported</option>
+            <option value="title_asc" <%= filters.sort === 'title_asc' ? 'selected' : '' %>>Title (A → Z)</option>
+            <option value="title_desc" <%= filters.sort === 'title_desc' ? 'selected' : '' %>>Title (Z → A)</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-1">
+          <label for="adminPostLimit" class="visually-hidden">Rows per page</label>
+          <select id="adminPostLimit" name="limit" class="adm-select">
+            <% perPageOpts.forEach((opt) => { %>
+              <option value="<%= opt %>" <%= String(filters.limit || 10) === String(opt) ? 'selected' : '' %>><%= opt %> / pg</option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-12 col-md-3 d-flex align-items-center justify-content-md-end gap-2">
+          <label class="d-inline-flex align-items-center gap-1 small mb-0 me-1" style="cursor: pointer;">
+            <input
+              class="form-check-input m-0"
+              type="checkbox"
+              id="adminPostReportedOnly"
+              name="reported"
+              value="1"
+              <%= filters.reported === '1' ? 'checked' : '' %>
+            />
+            <span>Reported</span>
+          </label>
+          <button type="submit" class="adm-btn adm-btn-primary">Filter</button>
+          <a href="<%= basePath %>/posts" class="adm-btn adm-btn-ghost">Reset</a>
+        </div>
       </div>
-    </main>
+    </form>
 
-    <%- include('../partials/confirmDeleteModal') %>
-    <%- include('../partials/footer') %>
+    <% if (posts.length === 0) { %>
+      <div class="adm-card p-5 text-center">
+        <i class="bi bi-journal-x fs-2 d-block mb-2" style="color: var(--adm-text-muted);" aria-hidden="true"></i>
+        <p class="small mb-3" style="color: var(--adm-text-muted);">No stories match the selected filters.</p>
+        <a href="<%= basePath %>/posts" class="adm-btn adm-btn-ghost">Reset Filters</a>
+      </div>
+    <% } else { %>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th scope="col">
+                <a href="<%= basePath %>/posts?<%= titleSortParams.toString() %>" class="text-decoration-none d-inline-flex align-items-center gap-1" style="color: inherit;">
+                  <span>Story</span>
+                  <i class="bi <%= filters.sort === 'title_asc' ? 'bi-sort-alpha-down' : (filters.sort === 'title_desc' ? 'bi-sort-alpha-up' : 'bi-arrow-down-up') %>" aria-hidden="true"></i>
+                </a>
+              </th>
+              <th scope="col">Author</th>
+              <th scope="col">Category</th>
+              <th scope="col">Visibility</th>
+              <th scope="col">Telemetry</th>
+              <th scope="col" class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% posts.forEach((post) => { %>
+              <%
+                const isPublic = post.visibility === "PUBLIC";
+                const nextVisibility = isPublic ? "ONLY_ME" : "PUBLIC";
+              %>
+              <tr>
+                <td style="max-width: 280px;">
+                  <div class="fw-semibold text-truncate"><%= post.title %></div>
+                  <div class="adm-mono" style="font-size: 0.74rem; color: var(--adm-text-muted);">
+                    <%= new Date(post.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) %>
+                  </div>
+                </td>
+                <td class="fw-medium"><%= formatName(post.author.username) %></td>
+                <td>
+                  <span class="adm-pill is-neutral"><%= trCat(post.category) %></span>
+                </td>
+                <td>
+                  <span class="adm-pill <%= isPublic ? 'is-success' : 'is-warning' %>">
+                    <span class="adm-pill-dot" aria-hidden="true"></span>
+                    <%= isPublic ? 'PUBLIC' : 'ONLY_ME' %>
+                  </span>
+                </td>
+                <td class="adm-num text-nowrap" style="color: var(--adm-text-secondary);">
+                  <span title="Loves"><i class="bi bi-heart me-1"></i><%= post._count.likes %></span>
+                  <span class="ms-2" title="Comments"><i class="bi bi-chat me-1"></i><%= post._count.comments %></span>
+                  <% if (post._count.reports > 0) { %>
+                    <span class="adm-pill is-danger ms-2">
+                      <i class="bi bi-flag-fill"></i><%= post._count.reports %>
+                    </span>
+                  <% } %>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex align-items-center gap-2">
+                    <form
+                      action="<%= basePath %>/posts/<%= post.id %>/visibility"
+                      method="POST"
+                      class="m-0"
+                      data-adm-confirm
+                      data-confirm-title="Update Visibility"
+                      data-confirm-message="Switch &quot;<%= post.title %>&quot; visibility to <%= nextVisibility %>?"
+                    >
+                      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+                      <input type="hidden" name="visibility" value="<%= nextVisibility %>" />
+                      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                      <button type="submit" class="adm-btn adm-btn-ghost">
+                        <%= isPublic ? "Hide (Only Me)" : "Make Public" %>
+                      </button>
+                    </form>
+
+                    <form
+                      action="<%= basePath %>/posts/<%= post.id %>/delete"
+                      method="POST"
+                      class="m-0"
+                      data-adm-confirm
+                      data-confirm-danger="true"
+                      data-confirm-title="Delete Story"
+                      data-confirm-message="Permanently delete &quot;<%= post.title %>&quot;?"
+                    >
+                      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+                      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                      <button type="submit" class="adm-btn adm-btn-outline-danger">
+                        <i class="bi bi-trash" aria-hidden="true"></i>
+                        <span class="visually-hidden">Delete post</span>
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <%- include('partials/pagination', { basePath: `${basePath}/posts`, pagination, adminFilters: filters }) %>
+    <% } %>
+
+    <%- include('partials/adminShellEnd') %>
   </body>
 </html>

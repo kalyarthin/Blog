@@ -1,4 +1,7 @@
+import bcrypt from "bcryptjs";
+import { ADMIN_BASE_PATH } from "../lib/adminConfig.js";
 import {
+  ADMIN_PAGE_SIZE_OPTIONS,
   ADMIN_ROLES,
   deleteCommentAsAdmin,
   deletePostAsAdmin,
@@ -11,21 +14,111 @@ import {
   findReportedPostsQueue,
   getAdminOverviewStats,
   getOpenReportsCount,
+  normalizeAdminPageSize,
   updatePostVisibilityAsAdmin,
   updateUserRoleAsAdmin,
 } from "../models/adminModel.js";
 import { FASHION_CATEGORIES, POST_VISIBILITY_OPTIONS } from "../models/postModel.js";
+import { findUserByEmail, formatTitleCase } from "../models/userModel.js";
 
 function parsePositiveInt(raw) {
   const num = Number(raw);
   return Number.isInteger(num) && num > 0 ? num : null;
 }
 
-function resolveSafeAdminRedirect(rawTarget, fallback = "/admin") {
-  if (typeof rawTarget === "string" && rawTarget.startsWith("/admin") && !rawTarget.startsWith("//")) {
+function resolveSafeAdminRedirect(rawTarget, fallback = ADMIN_BASE_PATH) {
+  if (
+    typeof rawTarget === "string" &&
+    (rawTarget === ADMIN_BASE_PATH || rawTarget.startsWith(`${ADMIN_BASE_PATH}/`) || rawTarget.startsWith(`${ADMIN_BASE_PATH}?`)) &&
+    !rawTarget.startsWith("//") &&
+    !/[\r\n\\]/.test(rawTarget)
+  ) {
     return rawTarget;
   }
   return fallback;
+}
+
+export function showAdminLogin(req, res) {
+  if (req.session?.userId && req.session?.role === "ADMIN") {
+    return res.redirect(ADMIN_BASE_PATH);
+  }
+  return res.render("admin/login", {
+    title: "Private Admin Sign In",
+    email: "",
+  });
+}
+
+export async function loginAdmin(req, res) {
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  const password = typeof req.body.password === "string" ? req.body.password : "";
+
+  if (!email || !password) {
+    return res.status(400).render("admin/login", {
+      title: "Private Admin Sign In",
+      error: "Please enter both administrator email and password.",
+      email,
+    });
+  }
+
+  try {
+    const user = await findUserByEmail(email);
+    if (!user) {
+      return res.status(401).render("admin/login", {
+        title: "Private Admin Sign In",
+        error: "Invalid administrator credentials.",
+        email,
+      });
+    }
+
+    const validPassword = await bcrypt.compare(password, user.password);
+    if (!validPassword) {
+      return res.status(401).render("admin/login", {
+        title: "Private Admin Sign In",
+        error: "Invalid administrator credentials.",
+        email,
+      });
+    }
+
+    if (user.role !== "ADMIN") {
+      return res.status(403).render("admin/login", {
+        title: "Private Admin Sign In",
+        error: "Access denied: administrator privileges required.",
+        email,
+      });
+    }
+
+    return req.session.regenerate((err) => {
+      if (err) {
+        console.error("Admin session regenerate error:", err);
+        return res.status(500).render("admin/login", {
+          title: "Private Admin Sign In",
+          error: "Unable to initialize admin session. Please try again.",
+          email,
+        });
+      }
+      req.session.userId = user.id;
+      req.session.username = formatTitleCase(user.username);
+      req.session.email = user.email;
+      req.session.avatarUrl = user.avatarUrl || null;
+      req.session.role = user.role;
+      req.session.status = `Signed in to private console as ${formatTitleCase(user.username)}.`;
+      return res.redirect(ADMIN_BASE_PATH);
+    });
+  } catch (error) {
+    console.error("Admin login error:", error);
+    return res.status(500).render("admin/login", {
+      title: "Private Admin Sign In",
+      error: "Unable to sign in right now.",
+      email,
+    });
+  }
+}
+
+export function logoutAdmin(req, res) {
+  req.session.destroy(() => {
+    res.clearCookie("admin_console.sid");
+    return res.redirect(`${ADMIN_BASE_PATH}/login`);
+  });
 }
 
 export async function showOverview(_req, res) {
@@ -46,14 +139,15 @@ export async function showOverview(_req, res) {
 export async function showUsers(req, res) {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
   const role = ADMIN_ROLES.includes(req.query.role) ? req.query.role : "";
-  const sort = ["newest", "oldest", "most_posts"].includes(req.query.sort)
+  const sort = ["newest", "oldest", "most_posts", "title_asc", "title_desc"].includes(req.query.sort)
     ? req.query.sort
     : "newest";
   const page = parsePositiveInt(req.query.page) || 1;
+  const limit = normalizeAdminPageSize(req.query.limit, 10);
 
   try {
     const [{ users, pagination }, openReportsCount] = await Promise.all([
-      findAdminUsers({ q, role, sort, page }),
+      findAdminUsers({ q, role, sort, page, pageSize: limit }),
       getOpenReportsCount(),
     ]);
 
@@ -63,7 +157,8 @@ export async function showUsers(req, res) {
       openReportsCount,
       users,
       pagination,
-      adminFilters: { q, role, sort },
+      pageSizeOptions: ADMIN_PAGE_SIZE_OPTIONS,
+      adminFilters: { q, role, sort, limit: String(limit) },
     });
   } catch (error) {
     console.error("Admin users error:", error);
@@ -74,7 +169,7 @@ export async function showUsers(req, res) {
 export async function changeUserRole(req, res) {
   const targetUserId = parsePositiveInt(req.params.id);
   const nextRole = typeof req.body.role === "string" ? req.body.role.trim().toUpperCase() : "";
-  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, "/admin/users");
+  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, `${ADMIN_BASE_PATH}/users`);
 
   if (!targetUserId || !ADMIN_ROLES.includes(nextRole)) {
     req.session.authError = "Invalid user or role selection.";
@@ -113,7 +208,7 @@ export async function changeUserRole(req, res) {
 
 export async function removeUser(req, res) {
   const targetUserId = parsePositiveInt(req.params.id);
-  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, "/admin/users");
+  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, `${ADMIN_BASE_PATH}/users`);
 
   if (!targetUserId) {
     req.session.authError = "Invalid user ID.";
@@ -153,14 +248,15 @@ export async function showPosts(req, res) {
     ? req.query.visibility
     : "";
   const reportedOnly = req.query.reported === "1";
-  const sort = ["newest", "oldest", "most_reported", "most_liked"].includes(req.query.sort)
+  const sort = ["newest", "oldest", "most_reported", "most_liked", "title_asc", "title_desc"].includes(req.query.sort)
     ? req.query.sort
     : "newest";
   const page = parsePositiveInt(req.query.page) || 1;
+  const limit = normalizeAdminPageSize(req.query.limit, 10);
 
   try {
     const [{ posts, pagination }, openReportsCount] = await Promise.all([
-      findAdminPosts({ q, category, visibility, reportedOnly, sort, page }),
+      findAdminPosts({ q, category, visibility, reportedOnly, sort, page, pageSize: limit }),
       getOpenReportsCount(),
     ]);
 
@@ -170,7 +266,8 @@ export async function showPosts(req, res) {
       openReportsCount,
       posts,
       pagination,
-      adminFilters: { q, category, visibility, reported: reportedOnly ? "1" : "", sort },
+      pageSizeOptions: ADMIN_PAGE_SIZE_OPTIONS,
+      adminFilters: { q, category, visibility, reported: reportedOnly ? "1" : "", sort, limit: String(limit) },
     });
   } catch (error) {
     console.error("Admin posts error:", error);
@@ -181,7 +278,7 @@ export async function showPosts(req, res) {
 export async function changePostVisibility(req, res) {
   const postId = parsePositiveInt(req.params.id);
   const visibility = typeof req.body.visibility === "string" ? req.body.visibility.trim() : "";
-  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, "/admin/posts");
+  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, `${ADMIN_BASE_PATH}/posts`);
 
   if (!postId || !POST_VISIBILITY_OPTIONS.includes(visibility)) {
     req.session.authError = "Invalid post or visibility setting.";
@@ -207,7 +304,7 @@ export async function changePostVisibility(req, res) {
 
 export async function removePost(req, res) {
   const postId = parsePositiveInt(req.params.id);
-  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, "/admin/posts");
+  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, `${ADMIN_BASE_PATH}/posts`);
 
   if (!postId) {
     req.session.authError = "Invalid post ID.";
@@ -232,11 +329,15 @@ export async function removePost(req, res) {
 
 export async function showComments(req, res) {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const sort = ["newest", "oldest", "title_asc", "title_desc"].includes(req.query.sort)
+    ? req.query.sort
+    : "newest";
   const page = parsePositiveInt(req.query.page) || 1;
+  const limit = normalizeAdminPageSize(req.query.limit, 10);
 
   try {
     const [{ comments, pagination }, openReportsCount] = await Promise.all([
-      findAdminComments({ q, page }),
+      findAdminComments({ q, sort, page, pageSize: limit }),
       getOpenReportsCount(),
     ]);
 
@@ -246,7 +347,8 @@ export async function showComments(req, res) {
       openReportsCount,
       comments,
       pagination,
-      adminFilters: { q },
+      pageSizeOptions: ADMIN_PAGE_SIZE_OPTIONS,
+      adminFilters: { q, sort, limit: String(limit) },
     });
   } catch (error) {
     console.error("Admin comments error:", error);
@@ -256,7 +358,7 @@ export async function showComments(req, res) {
 
 export async function removeComment(req, res) {
   const commentId = parsePositiveInt(req.params.id);
-  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, "/admin/comments");
+  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, `${ADMIN_BASE_PATH}/comments`);
 
   if (!commentId) {
     req.session.authError = "Invalid comment ID.";
@@ -281,11 +383,15 @@ export async function removeComment(req, res) {
 
 export async function showReports(req, res) {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const sort = ["most_reported", "newest", "oldest", "title_asc", "title_desc"].includes(req.query.sort)
+    ? req.query.sort
+    : "most_reported";
   const page = parsePositiveInt(req.query.page) || 1;
+  const limit = normalizeAdminPageSize(req.query.limit, 10);
 
   try {
     const [{ reportedPosts, pagination }, openReportsCount] = await Promise.all([
-      findReportedPostsQueue({ q, page }),
+      findReportedPostsQueue({ q, sort, page, pageSize: limit }),
       getOpenReportsCount(),
     ]);
 
@@ -295,7 +401,8 @@ export async function showReports(req, res) {
       openReportsCount,
       reportedPosts,
       pagination,
-      adminFilters: { q },
+      pageSizeOptions: ADMIN_PAGE_SIZE_OPTIONS,
+      adminFilters: { q, sort, limit: String(limit) },
     });
   } catch (error) {
     console.error("Admin reports error:", error);
@@ -305,7 +412,7 @@ export async function showReports(req, res) {
 
 export async function dismissPostReports(req, res) {
   const postId = parsePositiveInt(req.params.postId);
-  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, "/admin/reports");
+  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, `${ADMIN_BASE_PATH}/reports`);
 
   if (!postId) {
     req.session.authError = "Invalid post ID.";
@@ -330,7 +437,7 @@ export async function dismissPostReports(req, res) {
 
 export async function dismissReportItem(req, res) {
   const reportId = parsePositiveInt(req.params.id);
-  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, "/admin/reports");
+  const redirectUrl = resolveSafeAdminRedirect(req.body.returnTo, `${ADMIN_BASE_PATH}/reports`);
 
   if (!reportId) {
     req.session.authError = "Invalid report ID.";

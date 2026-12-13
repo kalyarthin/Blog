@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <%- include('partials/adminHead') %>
+  </head>
+  <body class="adm-body">
+    <% const basePath = typeof adminBasePath === "string" && adminBasePath ? adminBasePath : "/private-admin"; %>
+    <main class="adm-auth-shell">
+      <section class="adm-auth-card" aria-labelledby="adminLoginHeading">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+          <div class="d-flex align-items-center gap-3">
+            <span class="adm-brand-mark" aria-hidden="true">
+              <i class="bi bi-shield-lock-fill"></i>
+            </span>
+            <div>
+              <h1 id="adminLoginHeading" class="h5 fw-bold mb-0">Private Admin Console</h1>
+              <div class="adm-mono" style="font-size: 0.72rem; color: var(--adm-text-muted);">
+                ISOLATED PORT :<%= typeof adminPort !== "undefined" ? adminPort : 4000 %>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="adm-icon-btn"
+            id="admThemeToggle"
+            aria-label="Toggle light or dark theme"
+          >
+            <i class="bi bi-moon-stars" id="admThemeIcon" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <% if (typeof error !== "undefined" && error) { %>
+          <div class="adm-alert is-danger mb-3" role="alert">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+              <span><%= error %></span>
+            </div>
+          </div>
+        <% } %>
+
+        <form action="<%= basePath %>/login" method="POST" class="d-flex flex-column gap-3" novalidate>
+          <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+
+          <div>
+            <label for="admLoginEmail" class="form-label small fw-semibold mb-1">Administrator Email</label>
+            <input
+              type="email"
+              id="admLoginEmail"
+              name="email"
+              value="<%= typeof email === 'string' ? email : '' %>"
+              class="adm-input"
+              placeholder="admin@gmail.com"
+              autocomplete="username"
+              required
+              autofocus
+            />
+          </div>
+
+          <div>
+            <label for="admLoginPassword" class="form-label small fw-semibold mb-1">Password</label>
+            <div class="position-relative">
+              <input
+                type="password"
+                id="admLoginPassword"
+                name="password"
+                class="adm-input pe-5"
+                placeholder="••••••••"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                class="btn btn-sm border-0 position-absolute top-50 end-0 translate-middle-y me-1 text-secondary"
+                data-adm-toggle-password="admLoginPassword"
+                aria-label="Toggle password visibility"
+              >
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="adm-btn adm-btn-primary w-100 mt-1" style="min-height: 42px;">
+            <i class="bi bi-unlock-fill" aria-hidden="true"></i>
+            <span>Authenticate to Console</span>
+          </button>
+        </form>
+
+        <div class="mt-4 pt-3 text-center" style="border-top: 1px solid var(--adm-border);">
+          <span class="adm-pill is-neutral">
+            <span class="adm-pill-dot" aria-hidden="true"></span>
+            Restricted · No-Index Private Endpoint
+          </span>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

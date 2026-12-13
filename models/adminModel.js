@@ -2,10 +2,16 @@ import prisma, { pool } from "../lib/prisma.js";
 import { FASHION_CATEGORIES, POST_VISIBILITY_OPTIONS } from "./postModel.js";
 
 export const ADMIN_ROLES = ["USER", "ADMIN"];
+export const ADMIN_PAGE_SIZE_OPTIONS = [5, 10, 20, 50];
 
 function normalizePage(rawPage) {
   const num = Number(rawPage);
   return Number.isInteger(num) && num >= 1 ? num : 1;
+}
+
+export function normalizeAdminPageSize(limit, fallback = 10) {
+  const num = Number(limit);
+  return ADMIN_PAGE_SIZE_OPTIONS.includes(num) ? num : fallback;
 }
 
 function buildPagination(totalItems, page, pageSize) {
@@ -234,10 +240,11 @@ export async function findAdminUsers({
   role = "",
   sort = "newest",
   page = 1,
-  pageSize = 12,
+  pageSize = 10,
 } = {}) {
   const cleanQuery = typeof q === "string" ? q.trim() : "";
   const cleanRole = ADMIN_ROLES.includes(role) ? role : "";
+  const safePageSize = normalizeAdminPageSize(pageSize, 10);
   const andClauses = [];
 
   if (cleanQuery) {
@@ -258,10 +265,14 @@ export async function findAdminUsers({
     orderBy = [{ createdAt: "asc" }, { id: "asc" }];
   } else if (sort === "most_posts") {
     orderBy = [{ posts: { _count: "desc" } }, { createdAt: "desc" }];
+  } else if (sort === "title_asc") {
+    orderBy = [{ username: "asc" }, { id: "asc" }];
+  } else if (sort === "title_desc") {
+    orderBy = [{ username: "desc" }, { id: "desc" }];
   }
 
   const totalItems = await prisma.user.count({ where });
-  const pagination = buildPagination(totalItems, normalizePage(page), pageSize);
+  const pagination = buildPagination(totalItems, normalizePage(page), safePageSize);
 
   const users = await prisma.user.findMany({
     where,
@@ -365,11 +376,12 @@ export async function findAdminPosts({
   reportedOnly = false,
   sort = "newest",
   page = 1,
-  pageSize = 12,
+  pageSize = 10,
 } = {}) {
   const cleanQuery = typeof q === "string" ? q.trim() : "";
   const cleanCategory = FASHION_CATEGORIES.includes(category) ? category : "";
   const cleanVisibility = POST_VISIBILITY_OPTIONS.includes(visibility) ? visibility : "";
+  const safePageSize = normalizeAdminPageSize(pageSize, 10);
   const andClauses = [];
 
   if (cleanQuery) {
@@ -400,10 +412,14 @@ export async function findAdminPosts({
     orderBy = [{ reports: { _count: "desc" } }, { createdAt: "desc" }];
   } else if (sort === "most_liked") {
     orderBy = [{ likes: { _count: "desc" } }, { createdAt: "desc" }];
+  } else if (sort === "title_asc") {
+    orderBy = [{ title: "asc" }, { id: "asc" }];
+  } else if (sort === "title_desc") {
+    orderBy = [{ title: "desc" }, { id: "desc" }];
   }
 
   const totalItems = await prisma.post.count({ where });
-  const pagination = buildPagination(totalItems, normalizePage(page), pageSize);
+  const pagination = buildPagination(totalItems, normalizePage(page), safePageSize);
 
   const posts = await prisma.post.findMany({
     where,
@@ -460,8 +476,14 @@ export async function deletePostAsAdmin(postId) {
 /**
  * Lists comments and replies across the platform for moderation.
  */
-export async function findAdminComments({ q = "", page = 1, pageSize = 15 } = {}) {
+export async function findAdminComments({
+  q = "",
+  sort = "newest",
+  page = 1,
+  pageSize = 10,
+} = {}) {
   const cleanQuery = typeof q === "string" ? q.trim() : "";
+  const safePageSize = normalizeAdminPageSize(pageSize, 10);
   const where = cleanQuery
     ? {
         OR: [
@@ -472,12 +494,21 @@ export async function findAdminComments({ q = "", page = 1, pageSize = 15 } = {}
       }
     : undefined;
 
+  let orderBy = [{ createdAt: "desc" }, { id: "desc" }];
+  if (sort === "oldest") {
+    orderBy = [{ createdAt: "asc" }, { id: "asc" }];
+  } else if (sort === "title_asc") {
+    orderBy = [{ post: { title: "asc" } }, { createdAt: "desc" }];
+  } else if (sort === "title_desc") {
+    orderBy = [{ post: { title: "desc" } }, { createdAt: "desc" }];
+  }
+
   const totalItems = await prisma.comment.count({ where });
-  const pagination = buildPagination(totalItems, normalizePage(page), pageSize);
+  const pagination = buildPagination(totalItems, normalizePage(page), safePageSize);
 
   const comments = await prisma.comment.findMany({
     where,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    orderBy,
     skip: (pagination.currentPage - 1) * pagination.pageSize,
     take: pagination.pageSize,
     include: {
@@ -508,8 +539,14 @@ export async function deleteCommentAsAdmin(commentId) {
 /**
  * Lists posts that have active PostReport records, ordered by report count descending.
  */
-export async function findReportedPostsQueue({ q = "", page = 1, pageSize = 10 } = {}) {
+export async function findReportedPostsQueue({
+  q = "",
+  sort = "most_reported",
+  page = 1,
+  pageSize = 10,
+} = {}) {
   const cleanQuery = typeof q === "string" ? q.trim() : "";
+  const safePageSize = normalizeAdminPageSize(pageSize, 10);
   const where = {
     reports: { some: {} },
     ...(cleanQuery
@@ -529,12 +566,23 @@ export async function findReportedPostsQueue({ q = "", page = 1, pageSize = 10 }
       : {}),
   };
 
+  let orderBy = [{ reports: { _count: "desc" } }, { createdAt: "desc" }];
+  if (sort === "newest") {
+    orderBy = [{ createdAt: "desc" }, { id: "desc" }];
+  } else if (sort === "oldest") {
+    orderBy = [{ createdAt: "asc" }, { id: "asc" }];
+  } else if (sort === "title_asc") {
+    orderBy = [{ title: "asc" }, { id: "asc" }];
+  } else if (sort === "title_desc") {
+    orderBy = [{ title: "desc" }, { id: "desc" }];
+  }
+
   const totalItems = await prisma.post.count({ where });
-  const pagination = buildPagination(totalItems, normalizePage(page), pageSize);
+  const pagination = buildPagination(totalItems, normalizePage(page), safePageSize);
 
   const reportedPosts = await prisma.post.findMany({
     where,
-    orderBy: [{ reports: { _count: "desc" } }, { createdAt: "desc" }],
+    orderBy,
     skip: (pagination.currentPage - 1) * pagination.pageSize,
     take: pagination.pageSize,
     include: {

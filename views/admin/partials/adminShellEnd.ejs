@@ -1,0 +1,66 @@
+    </main>
+  </div>
+</div>
+
+<!-- Command Palette (Ctrl+K / Cmd+K) -->
+<div class="adm-cmd-backdrop" id="admCmdBackdrop" role="dialog" aria-modal="true" aria-labelledby="admCmdInput">
+  <div class="adm-cmd-dialog">
+    <div class="adm-cmd-input-wrap">
+      <i class="bi bi-terminal text-secondary" aria-hidden="true"></i>
+      <input
+        type="text"
+        id="admCmdInput"
+        class="adm-cmd-input"
+        placeholder="Jump to Overview, Reports, Stories, Comments, Members, or toggle theme..."
+        autocomplete="off"
+      />
+      <kbd class="adm-kbd">ESC</kbd>
+    </div>
+    <div class="adm-cmd-list" id="admCmdList">
+      <% const cmdBase = typeof adminBasePath === "string" && adminBasePath ? adminBasePath : "/private-admin"; %>
+      <a href="<%= cmdBase %>" class="adm-cmd-item" data-cmd-label="overview dashboard analytics kpi">
+        <span><i class="bi bi-grid-1x2-fill me-2"></i>Go to Overview</span>
+        <span class="adm-kbd">G O</span>
+      </a>
+      <a href="<%= cmdBase %>/reports" class="adm-cmd-item" data-cmd-label="reports moderation queue triage">
+        <span><i class="bi bi-shield-exclamation me-2"></i>Open Moderation Queue</span>
+        <span class="adm-kbd">G R</span>
+      </a>
+      <a href="<%= cmdBase %>/posts" class="adm-cmd-item" data-cmd-label="posts stories visibility">
+        <span><i class="bi bi-journal-richtext me-2"></i>Manage Stories &amp; Posts</span>
+        <span class="adm-kbd">G P</span>
+      </a>
+      <a href="<%= cmdBase %>/comments" class="adm-cmd-item" data-cmd-label="comments discussions">
+        <span><i class="bi bi-chat-square-text me-2"></i>Review Comments</span>
+        <span class="adm-kbd">G C</span>
+      </a>
+      <a href="<%= cmdBase %>/users" class="adm-cmd-item" data-cmd-label="users members roles admin">
+        <span><i class="bi bi-people-fill me-2"></i>Manage Members &amp; Roles</span>
+        <span class="adm-kbd">G U</span>
+      </a>
+      <button type="button" class="adm-cmd-item" id="admCmdThemeBtn" data-cmd-label="theme dark light mode">
+        <span><i class="bi bi-circle-half me-2"></i>Toggle Light / Dark Theme</span>
+        <span class="adm-kbd">T</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Action Confirmation Modal -->
+<div class="modal fade" id="admConfirmModal" tabindex="-1" aria-labelledby="admConfirmTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content adm-card border-0">
+      <div class="modal-header border-0 pb-1">
+        <h2 class="modal-title h6 fw-bold mb-0" id="admConfirmTitle">Confirm Action</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small pt-1" style="color: var(--adm-text-secondary);" id="admConfirmMessage">
+        Are you sure you want to continue?
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="adm-btn adm-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="adm-btn adm-btn-primary" id="admConfirmSubmitBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
