@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <%- include('../partials/head') %>
+  </head>
+  <body class="editorial-body d-flex flex-column min-vh-100">
+    <%- include('../partials/navbar') %>
+    <%
+      const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+      const trCat = typeof tCat === "function" ? tCat : (c) => c;
+      const filters = typeof adminFilters === "object" && adminFilters ? adminFilters : {};
+      const currentReturnUrl = typeof currentUrl === "string" && currentUrl ? currentUrl : "/admin/reports";
+    %>
+
+    <main id="main-content" class="flex-grow-1 py-4 py-md-5">
+      <div class="container editorial-max">
+        <%- include('../partials/message') %>
+        <%- include('partials/adminNav') %>
+
+        <form action="/admin/reports" method="GET" class="admin-surface-card p-3 mb-4">
+          <div class="row g-2 align-items-center">
+            <div class="col-md-9">
+              <label for="adminReportSearch" class="visually-hidden">Search reported posts</label>
+              <input
+                type="text"
+                id="adminReportSearch"
+                name="q"
+                value="<%= filters.q || '' %>"
+                class="form-control form-control-sm rounded-pill px-3"
+                placeholder="Search reported post title, author, or reporter..."
+              />
+            </div>
+            <div class="col-md-3 d-flex gap-2 justify-content-md-end">
+              <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 fw-semibold">
+                <i class="bi bi-search me-1" aria-hidden="true"></i><%= tr("admin.filterBtn", "Filter") %>
+              </button>
+              <a href="/admin/reports" class="btn btn-light btn-sm rounded-pill px-3 text-secondary">
+                <%= tr("admin.resetBtn", "Reset") %>
+              </a>
+            </div>
+          </div>
+        </form>
+
+        <% if (reportedPosts.length === 0) { %>
+          <div class="admin-surface-card p-5 text-center">
+            <i class="bi bi-shield-check fs-1 text-success opacity-75 d-block mb-2" aria-hidden="true"></i>
+            <h2 class="editorial-serif h5 fw-bold text-dark mb-1">Queue Empty</h2>
+            <p class="small text-secondary mb-0">
+              <%= tr("admin.emptyReports", "All clear — no reported posts require attention.") %>
+            </p>
+          </div>
+        <% } else { %>
+          <div class="d-flex flex-column gap-4">
+            <% reportedPosts.forEach((post) => { %>
+              <%
+                const isPublic = post.visibility === "PUBLIC";
+                const excerpt = post.content && post.content.length > 220 ? `${post.content.slice(0, 220)}…` : (post.content || "");
+              %>
+              <article class="admin-report-card">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+                  <div class="min-w-0">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                      <span class="badge rounded-pill bg-danger text-white">
+                        <i class="bi bi-flag-fill me-1" aria-hidden="true"></i><%= post._count.reports %> Report(s)
+                      </span>
+                      <span class="badge rounded-pill badge-fashion-category"><%= trCat(post.category) %></span>
+                      <span class="badge rounded-pill <%= isPublic ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' %>">
+                        <%= post.visibility %>
+                      </span>
+                    </div>
+                    <h2 class="editorial-serif h5 fw-bold text-dark mb-1">
+                      <a href="/posts/<%= post.id %>" class="text-dark text-decoration-none"><%= post.title %></a>
+                    </h2>
+                    <div class="small text-secondary">
+                      Author:
+                      <a href="/profile/<%= post.author.id %>" class="fw-semibold text-dark text-decoration-none">
+                        <%= formatName(post.author.username) %>
+                      </a>
+                      (<%= post.author.email %>)
+                    </div>
+                  </div>
+
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <form
+                      action="/admin/reports/posts/<%= post.id %>/dismiss"
+                      method="POST"
+                      class="m-0"
+                      data-confirm-action
+                      data-confirm-message="Dismiss all <%= post._count.reports %> report(s) for &quot;<%= post.title %>&quot;?"
+                    >
+                      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                      <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Dismiss All
+                      </button>
+                    </form>
+
+                    <% if (isPublic) { %>
+                      <form
+                        action="/admin/posts/<%= post.id %>/visibility"
+                        method="POST"
+                        class="m-0"
+                        data-confirm-action
+                        data-confirm-message="Hide &quot;<%= post.title %>&quot; from public feeds (Only Me)?"
+                      >
+                        <input type="hidden" name="visibility" value="ONLY_ME" />
+                        <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                        <button type="submit" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3">
+                          <i class="bi bi-eye-slash me-1" aria-hidden="true"></i>Hide Post
+                        </button>
+                      </form>
+                    <% } %>
+
+                    <form
+                      action="/admin/posts/<%= post.id %>/delete"
+                      method="POST"
+                      class="m-0"
+                      data-confirm-delete
+                      data-confirm-message="Permanently delete reported post &quot;<%= post.title %>&quot;?"
+                    >
+                      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                      <button type="submit" class="btn btn-danger btn-sm rounded-pill px-3">
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete Post
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                <p class="small text-secondary mb-3"><%= excerpt %></p>
+
+                <div class="theme-subtle-box">
+                  <div class="small fw-semibold text-dark mb-2">Reporters (<%= post.reports.length %>)</div>
+                  <div class="d-flex flex-column gap-2">
+                    <% post.reports.forEach((report) => { %>
+                      <div class="d-flex align-items-center justify-content-between gap-2 small">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                          <img
+                            src="<%= report.reporter.avatarUrl || '/images/avatar-3.jpg' %>"
+                            alt="<%= formatName(report.reporter.username) %>"
+                            width="24"
+                            height="24"
+                            class="rounded-circle object-fit-cover"
+                            onerror="this.src='/images/avatar-3.jpg'"
+                          />
+                          <a href="/profile/<%= report.reporter.id %>" class="fw-semibold text-dark text-decoration-none">
+                            <%= formatName(report.reporter.username) %>
+                          </a>
+                          <span class="text-secondary text-truncate">(<%= report.reporter.email %>)</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                          <span class="text-secondary">
+                            <%= new Date(report.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) %>
+                          </span>
+                          <form action="/admin/reports/<%= report.id %>/dismiss" method="POST" class="m-0">
+                            <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                            <button
+                              type="submit"
+                              class="btn btn-link btn-sm text-secondary p-0"
+                              title="Dismiss this report"
+                              aria-label="Dismiss report from <%= formatName(report.reporter.username) %>"
+                            >
+                              <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
+                          </form>
+                        </div>
+                      </div>
+                    <% }) %>
+                  </div>
+                </div>
+              </article>
+            <% }) %>
+          </div>
+
+          <%- include('partials/pagination', { basePath: '/admin/reports', pagination, adminFilters: filters }) %>
+        <% } %>
+      </div>
+    </main>
+
+    <%- include('../partials/confirmDeleteModal') %>
+    <%- include('../partials/footer') %>
+  </body>
+</html>

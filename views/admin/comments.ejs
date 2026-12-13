@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <%- include('../partials/head') %>
+  </head>
+  <body class="editorial-body d-flex flex-column min-vh-100">
+    <%- include('../partials/navbar') %>
+    <%
+      const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+      const filters = typeof adminFilters === "object" && adminFilters ? adminFilters : {};
+      const currentReturnUrl = typeof currentUrl === "string" && currentUrl ? currentUrl : "/admin/comments";
+    %>
+
+    <main id="main-content" class="flex-grow-1 py-4 py-md-5">
+      <div class="container editorial-max">
+        <%- include('../partials/message') %>
+        <%- include('partials/adminNav') %>
+
+        <form action="/admin/comments" method="GET" class="admin-surface-card p-3 mb-4">
+          <div class="row g-2 align-items-center">
+            <div class="col-md-9">
+              <label for="adminCommentSearch" class="visually-hidden">Search comments</label>
+              <input
+                type="text"
+                id="adminCommentSearch"
+                name="q"
+                value="<%= filters.q || '' %>"
+                class="form-control form-control-sm rounded-pill px-3"
+                placeholder="Search comment text, author, or post title..."
+              />
+            </div>
+            <div class="col-md-3 d-flex gap-2 justify-content-md-end">
+              <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-3 fw-semibold">
+                <i class="bi bi-search me-1" aria-hidden="true"></i><%= tr("admin.filterBtn", "Filter") %>
+              </button>
+              <a href="/admin/comments" class="btn btn-light btn-sm rounded-pill px-3 text-secondary">
+                <%= tr("admin.resetBtn", "Reset") %>
+              </a>
+            </div>
+          </div>
+        </form>
+
+        <% if (comments.length === 0) { %>
+          <div class="admin-surface-card p-5 text-center">
+            <i class="bi bi-chat-dots fs-2 text-secondary opacity-50 d-block mb-2" aria-hidden="true"></i>
+            <p class="small text-secondary mb-3"><%= tr("admin.emptyComments", "No comments match your search.") %></p>
+            <a href="/admin/comments" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3">
+              <%= tr("admin.resetBtn", "Reset") %>
+            </a>
+          </div>
+        <% } else { %>
+          <div class="d-flex flex-column gap-3">
+            <% comments.forEach((comment) => { %>
+              <article class="admin-surface-card p-3 p-md-4">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <img
+                      src="<%= comment.author.avatarUrl || '/images/avatar-3.jpg' %>"
+                      alt="<%= formatName(comment.author.username) %>"
+                      width="34"
+                      height="34"
+                      class="rounded-circle object-fit-cover"
+                      onerror="this.src='/images/avatar-3.jpg'"
+                    />
+                    <div>
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a href="/profile/<%= comment.author.id %>" class="small fw-bold text-dark text-decoration-none">
+                          <%= formatName(comment.author.username) %>
+                        </a>
+                        <% if (comment.parentId && comment.replyToUsername) { %>
+                          <span class="badge rounded-pill badge-fashion-category" style="font-size: 0.7rem;">
+                            Reply to @<%= comment.replyToUsername %>
+                          </span>
+                        <% } %>
+                        <span class="small text-secondary">
+                          <%= new Date(comment.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }) %>
+                        </span>
+                      </div>
+                      <div class="small text-secondary">
+                        On:
+                        <a href="/posts/<%= comment.post.id %>#comment-<%= comment.id %>" class="text-brand-rose text-decoration-none fw-medium">
+                          <%= comment.post.title %>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+
+                  <form
+                    action="/admin/comments/<%= comment.id %>/delete"
+                    method="POST"
+                    class="m-0"
+                    data-confirm-delete
+                    data-confirm-message="Permanently delete this comment?"
+                  >
+                    <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                      <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete
+                    </button>
+                  </form>
+                </div>
+
+                <p class="small text-dark mb-2" style="white-space: pre-wrap;"><%= comment.content %></p>
+
+                <div class="small text-secondary">
+                  <i class="bi bi-heart me-1" aria-hidden="true"></i><%= comment._count.reactions %> reaction(s)
+                  <% if (!comment.parentId) { %>
+                    · <i class="bi bi-reply me-1" aria-hidden="true"></i><%= comment._count.replies %> reply/replies
+                  <% } %>
+                </div>
+              </article>
+            <% }) %>
+          </div>
+
+          <%- include('partials/pagination', { basePath: '/admin/comments', pagination, adminFilters: filters }) %>
+        <% } %>
+      </div>
+    </main>
+
+    <%- include('../partials/confirmDeleteModal') %>
+    <%- include('../partials/footer') %>
+  </body>
+</html>
