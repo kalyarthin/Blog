@@ -5,6 +5,13 @@ import prisma from "../lib/prisma.js";
 const SEED_PASSWORD = "123456";
 const toSeedGmail = (name) => `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}@gmail.com`;
 
+const ADMIN_SEED_ACCOUNT = {
+  username: "Editorial Admin",
+  email: "admin@gmail.com",
+  avatarUrl: "/images/avatar-1.jpg",
+  role: "ADMIN",
+};
+
 const FASHION_WRITERS = [
   {
     username: "Su Lin",
@@ -180,8 +187,25 @@ const FASHION_POSTS = [
 ];
 
 async function main() {
-  console.log("Seeding fashion writers and category posts...");
+  console.log("Seeding admin account, fashion writers, and category posts...");
   const hashedPassword = await bcrypt.hash(SEED_PASSWORD, 10);
+
+  await prisma.user.upsert({
+    where: { email: ADMIN_SEED_ACCOUNT.email },
+    update: {
+      username: ADMIN_SEED_ACCOUNT.username,
+      password: hashedPassword,
+      avatarUrl: ADMIN_SEED_ACCOUNT.avatarUrl,
+      role: ADMIN_SEED_ACCOUNT.role,
+    },
+    create: {
+      username: ADMIN_SEED_ACCOUNT.username,
+      email: ADMIN_SEED_ACCOUNT.email,
+      password: hashedPassword,
+      avatarUrl: ADMIN_SEED_ACCOUNT.avatarUrl,
+      role: ADMIN_SEED_ACCOUNT.role,
+    },
+  });
 
   const userMap = new Map();
   for (const writer of FASHION_WRITERS) {

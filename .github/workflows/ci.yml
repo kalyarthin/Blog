@@ -69,13 +69,16 @@ jobs:
           node --check middleware/csrfMiddleware.js
           node --check models/postModel.js
           node --check models/userModel.js
+          node --check models/adminModel.js
           node --check controllers/authController.js
           node --check controllers/homeController.js
           node --check controllers/postController.js
           node --check controllers/profileController.js
+          node --check controllers/adminController.js
           node --check routes/authRoutes.js
           node --check routes/homeRoutes.js
           node --check routes/postRoutes.js
+          node --check routes/adminRoutes.js
           node --check public/js/app.js
 
       - name: Run integration tests

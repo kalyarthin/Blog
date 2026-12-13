@@ -18,6 +18,7 @@ import {
 import authRoutes from "./routes/authRoutes.js";
 import homeRoutes from "./routes/homeRoutes.js";
 import postRoutes from "./routes/postRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -122,6 +123,7 @@ app.use(async (req, res, next) => {
 app.use("/", homeRoutes);
 app.use("/auth", authRoutes);
 app.use("/posts", postRoutes);
+app.use("/admin", adminRoutes);
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "localhost";

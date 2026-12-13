@@ -1,0 +1,42 @@
+<%
+  if (typeof pagination !== "undefined" && pagination && pagination.totalPages > 1) {
+    const queryObj = typeof adminFilters === "object" && adminFilters ? { ...adminFilters } : {};
+    const buildPageHref = (pageNum) => {
+      const params = new URLSearchParams();
+      for (const [k, v] of Object.entries(queryObj)) {
+        if (v !== undefined && v !== null && String(v).trim() !== "") {
+          params.set(k, String(v));
+        }
+      }
+      params.set("page", String(pageNum));
+      return `${basePath}?${params.toString()}`;
+    };
+%>
+  <nav aria-label="Pagination" class="mt-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="small text-secondary">
+      Page <strong><%= pagination.currentPage %></strong> of <strong><%= pagination.totalPages %></strong>
+      (<%= pagination.totalItems %> total)
+    </div>
+    <ul class="pagination admin-pagination mb-0">
+      <li class="page-item <%= pagination.hasPrev ? '' : 'disabled' %>">
+        <a class="page-link" href="<%= pagination.hasPrev ? buildPageHref(pagination.currentPage - 1) : '#' %>" aria-label="Previous">
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </a>
+      </li>
+      <%
+        const startPage = Math.max(1, pagination.currentPage - 2);
+        const endPage = Math.min(pagination.totalPages, pagination.currentPage + 2);
+        for (let p = startPage; p <= endPage; p += 1) {
+      %>
+        <li class="page-item <%= p === pagination.currentPage ? 'active' : '' %>">
+          <a class="page-link" href="<%= buildPageHref(p) %>"><%= p %></a>
+        </li>
+      <% } %>
+      <li class="page-item <%= pagination.hasNext ? '' : 'disabled' %>">
+        <a class="page-link" href="<%= pagination.hasNext ? buildPageHref(pagination.currentPage + 1) : '#' %>" aria-label="Next">
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+      </li>
+    </ul>
+  </nav>
+<% } %>
