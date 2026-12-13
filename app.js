@@ -7,6 +7,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { closeDatabasePool, pool } from "./lib/prisma.js";
 import { FASHION_CATEGORIES, parseTagList } from "./models/postModel.js";
+import { renderPostContentHtml, stripHtmlToText } from "./lib/htmlSanitizer.js";
 import { findNavbarNotificationSummary, formatTitleCase } from "./models/userModel.js";
 import { csrfProtection } from "./middleware/csrfMiddleware.js";
 import {
@@ -81,6 +82,8 @@ app.use(async (req, res, next) => {
   res.locals.username = req.session.username ? formatTitleCase(req.session.username) : null;
   res.locals.formatName = formatTitleCase;
   res.locals.parseTagList = parseTagList;
+  res.locals.stripHtml = stripHtmlToText;
+  res.locals.renderPostHtml = renderPostContentHtml;
   res.locals.avatarUrl = req.session.avatarUrl || null;
   res.locals.role = req.session.role || null;
   res.locals.status = req.session.status || null;

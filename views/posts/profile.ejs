@@ -857,7 +857,7 @@
                       <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
                     <% } %>
 
-                    <p class="text-secondary small mb-3 post-card-excerpt"><%= post.content %></p>
+                    <p class="text-secondary small mb-3 post-card-excerpt"><%= typeof stripHtml === 'function' ? stripHtml(post.content) : post.content %></p>
 
                     <% const postTags = typeof parseTagList === 'function' ? parseTagList(post.tags) : []; %>
                     <% if (postTags.length > 0) { %>

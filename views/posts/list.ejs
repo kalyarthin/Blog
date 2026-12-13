@@ -185,7 +185,7 @@
                     <% } %>
 
                     <p class="text-secondary small mb-3 post-card-excerpt">
-                      <%= post.content %>
+                      <%= typeof stripHtml === 'function' ? stripHtml(post.content) : post.content %>
                     </p>
 
                     <% const postTags = typeof parseTagList === 'function' ? parseTagList(post.tags) : []; %>

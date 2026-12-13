@@ -11,7 +11,8 @@
     ? (typeof formatName === "function" ? formatName(post.author.username) : post.author.username)
     : "";
   const shareAuthorAvatar = post.author && post.author.avatarUrl ? post.author.avatarUrl : "/images/avatar-3.jpg";
-  const rawExcerpt = (post.subtitle || post.content || "").replace(/\s+/g, " ").trim();
+  const plainPostBody = typeof stripHtml === "function" ? stripHtml(post.content || "") : (post.content || "");
+  const rawExcerpt = (post.subtitle || plainPostBody || "").replace(/\s+/g, " ").trim();
   const shareExcerpt = rawExcerpt.length > 160 ? `${rawExcerpt.slice(0, 157)}...` : rawExcerpt;
 
   let followText = tr("profile.follow", "Follow");

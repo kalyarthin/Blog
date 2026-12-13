@@ -189,3 +189,117 @@ test("Full auth, post save, edit authorization, and POST logout flow", async () 
   });
   assert.equal(postLogoutRes.status, 302);
 });
+
+test("Unauthenticated GET /posts/new redirects to login and studio assets return 200", async () => {
+  const gateRes = await fetch(`${BASE}/posts/new`, { redirect: "manual" });
+  assert.equal(gateRes.status, 302);
+  assert.ok((gateRes.headers.get("location") || "").includes("/auth/login"));
+
+  const [cssRes, jsRes] = await Promise.all([
+    fetch(`${BASE}/css/post-editor.css`),
+    fetch(`${BASE}/js/post-editor.js`),
+  ]);
+  assert.equal(cssRes.status, 200);
+  assert.equal(jsRes.status, 200);
+});
+
+test("Post Studio create, XSS sanitization, rich render, edit hydration, and delete lifecycle", async () => {
+  // 1. Login
+  const loginPageRes = await fetch(`${BASE}/auth/login`);
+  const loginPageHtml = await loginPageRes.text();
+  let cookie = mergeCookies("", loginPageRes.headers.getSetCookie?.() || loginPageRes.headers.get("set-cookie"));
+  let csrf = extractCsrfToken(loginPageHtml);
+
+  const loginRes = await fetch(`${BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ _csrf: csrf, email: "sulin@gmail.com", password: "123456" }),
+    redirect: "manual",
+  });
+  assert.equal(loginRes.status, 302);
+  cookie = mergeCookies(cookie, loginRes.headers.getSetCookie?.() || loginRes.headers.get("set-cookie"));
+
+  // 2. Load /posts/new studio
+  const studioRes = await fetch(`${BASE}/posts/new`, { headers: { Cookie: cookie } });
+  const studioHtml = await studioRes.text();
+  assert.equal(studioRes.status, 200);
+  assert.ok(studioHtml.includes("data-post-studio-form"), "Studio form should render");
+  assert.ok(studioHtml.includes('id="richEditorCanvas"'), "Rich editor canvas should render");
+  assert.ok(studioHtml.includes("/css/post-editor.css"), "Studio CSS should be linked");
+  assert.ok(studioHtml.includes("/js/post-editor.js"), "Studio JS should be linked");
+  // Accessibility regression checks (WCAG 2.2 AA semantics)
+  assert.ok(studioHtml.includes("<h1 "), "Studio should have a single h1 landmark heading");
+  assert.ok(studioHtml.includes('href="#title"'), "Studio should include a skip-to-editor link");
+  assert.ok(studioHtml.includes('role="tabpanel"'), "Studio tabs should pair with role=tabpanel");
+  assert.ok(studioHtml.includes('id="studioLiveRegion"'), "Studio should include an aria-live announcer");
+  assert.ok(!studioHtml.includes('<div class="studio-widget-card"'), "Widget cards must use native <button> elements, not <div>");
+  assert.ok(studioHtml.includes('<label for="title"'), "Title input should have an explicit <label>");
+  csrf = extractCsrfToken(studioHtml);
+
+  // 3. Reject empty HTML content (<p><br></p>)
+  const emptyRes = await fetch(`${BASE}/posts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({
+      _csrf: csrf,
+      title: "QA Empty Body Check",
+      category: "Luxury",
+      visibility: "ONLY_ME",
+      content: "<p><br></p>",
+    }),
+  });
+  assert.equal(emptyRes.status, 400);
+
+  // 4. Create rich post with XSS payload (ONLY_ME so it stays private)
+  const uniqueTitle = `QA Studio Rich Post ${Date.now()}`;
+  const createRes = await fetch(`${BASE}/posts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({
+      _csrf: csrf,
+      title: uniqueTitle,
+      subtitle: "Elementor-style rich editorial test",
+      category: "Luxury",
+      visibility: "ONLY_ME",
+      tags: "Cashmere, QA",
+      content: '<p class="ed-dropcap">Editorial opening.</p><script>alert("xss")</script><blockquote class="ed-quote">“Tested.”</blockquote>',
+    }),
+    redirect: "manual",
+  });
+  assert.equal(createRes.status, 302);
+  const profileLocation = createRes.headers.get("location") || "";
+  assert.ok(profileLocation.startsWith("/profile/"));
+
+  // 5. Find created post ID on profile
+  const profileRes = await fetch(`${BASE}${profileLocation}`, { headers: { Cookie: cookie } });
+  const profileHtml = await profileRes.text();
+  assert.equal(profileRes.status, 200);
+  const idMatch = profileHtml.match(new RegExp(`href="/posts/(\\d+)"[^>]*>\\s*${uniqueTitle}`));
+  assert.ok(idMatch, "Created post should appear on author profile");
+  const createdId = idMatch[1];
+
+  // 6. Verify /posts/:id renders sanitized rich HTML without <script>
+  const showRes = await fetch(`${BASE}/posts/${createdId}`, { headers: { Cookie: cookie } });
+  const showHtml = await showRes.text();
+  assert.equal(showRes.status, 200);
+  assert.ok(showHtml.includes('class="ed-dropcap"'), "Rich dropcap class preserved");
+  assert.ok(showHtml.includes('class="ed-quote"'), "Rich quote class preserved");
+  assert.ok(!showHtml.includes('alert("xss")'), "XSS script payload must be stripped");
+
+  // 7. Verify /posts/edit/:id hydrates Edit Studio
+  const editRes = await fetch(`${BASE}/posts/edit/${createdId}`, { headers: { Cookie: cookie } });
+  const editHtml = await editRes.text();
+  assert.equal(editRes.status, 200);
+  assert.ok(editHtml.includes("data-post-studio-form"), "Edit page uses Post Studio");
+  assert.ok(editHtml.includes("ed-dropcap"), "Edit studio hydrates saved HTML");
+  csrf = extractCsrfToken(editHtml);
+
+  // 8. Cleanup: delete test post
+  const delRes = await fetch(`${BASE}/posts/delete/${createdId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ _csrf: csrf, redirectTo: profileLocation }),
+    redirect: "manual",
+  });
+  assert.equal(delRes.status, 302);
+});

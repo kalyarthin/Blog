@@ -67,6 +67,7 @@ jobs:
           node --check lib/prisma.js
           node --check lib/validators.js
           node --check lib/i18n.js
+          node --check lib/htmlSanitizer.js
           node --check middleware/authMiddleware.js
           node --check middleware/csrfMiddleware.js
           node --check models/postModel.js
@@ -82,6 +83,7 @@ jobs:
           node --check routes/postRoutes.js
           node --check routes/adminRoutes.js
           node --check public/js/app.js
+          node --check public/js/post-editor.js
           node --check public/js/admin.js
           node --check public/js/admin-theme.js
 

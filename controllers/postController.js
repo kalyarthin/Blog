@@ -1,4 +1,5 @@
 import { resolveImageInput } from "../lib/validators.js";
+import { sanitizePostHtml, stripHtmlToText } from "../lib/htmlSanitizer.js";
 import {
   attachPostInteractionState,
   createCommentRecord,
@@ -27,7 +28,9 @@ import { notifyFollowersOfNewPost } from "../models/userModel.js";
 async function validatePostPayload(body) {
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const subtitle = typeof body.subtitle === "string" ? body.subtitle.trim() : "";
-  const content = typeof body.content === "string" ? body.content.trim() : "";
+  const rawContent = typeof body.content === "string" ? body.content.trim() : "";
+  const content = sanitizePostHtml(rawContent);
+  const plainContent = stripHtmlToText(content);
   const category = typeof body.category === "string" ? body.category.trim() : "";
   const tags = typeof body.tags === "string" ? body.tags.trim() : "";
   const rawReadTime = typeof body.readTime === "string" ? body.readTime.trim() : "";
@@ -63,7 +66,7 @@ async function validatePostPayload(body) {
     parsedReadTime = num;
   }
 
-  if (!title || !content || !FASHION_CATEGORIES.includes(category)) {
+  if (!title || !plainContent || !FASHION_CATEGORIES.includes(category)) {
     return {
       ok: false,
       error: "Please enter a title, select a fashion category, and write your post content.",

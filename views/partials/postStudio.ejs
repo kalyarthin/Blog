@@ -1,0 +1,659 @@
+<%
+  const isEditMode = typeof mode !== "undefined" && mode === "edit";
+  const fd = typeof formData !== "undefined" && formData ? formData : {};
+  const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
+  const trCat = typeof tCat === "function" ? tCat : (c) => c;
+  const writerName =
+    typeof username !== "undefined" && username
+      ? (typeof formatName === "function" ? formatName(username) : username)
+      : "Writer";
+  const writerAvatar =
+    typeof avatarUrl !== "undefined" && avatarUrl
+      ? avatarUrl
+      : "/images/avatar-3.jpg";
+  const formAction = isEditMode && typeof post !== "undefined" ? `/posts/edit/${post.id}` : "/posts";
+  const exitHref = isEditMode && typeof post !== "undefined" ? `/profile/${post.authorId}` : "/posts";
+  const exitLabel = isEditMode ? tr("posts.backToProfile", "Back to Profile") : tr("nav.readPosts", "Read Posts");
+  const submitLabel = isEditMode ? tr("posts.saveChangesBtn", "Save Changes") : tr("posts.publishBtn", "Publish Post");
+%>
+
+<link rel="stylesheet" href="/css/post-editor.css?v=2" />
+<script src="/js/post-editor.js?v=2" defer></script>
+
+<form
+  action="<%= formAction %>"
+  method="POST"
+  autocomplete="off"
+  data-create-post-form
+  data-post-studio-form
+  class="studio-shell"
+>
+  <a href="#title" class="visually-hidden-focusable btn btn-brand-rose btn-sm rounded-pill m-2 align-self-start">
+    Skip to post editor
+  </a>
+
+  <!-- Top Studio Bar -->
+  <header class="studio-topbar">
+    <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
+      <a href="<%= exitHref %>" class="btn btn-light btn-sm rounded-pill px-3 text-secondary fw-medium">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i><span class="d-none d-sm-inline"><%= exitLabel %></span>
+      </a>
+      <div class="studio-brand-badge">
+        <span class="studio-status-dot" aria-hidden="true"></span>
+        <h1 class="h6 fw-bold mb-0"><%= isEditMode ? tr("posts.editHeading", "Edit Fashion Post") : tr("posts.createHeading", "Create Fashion Post") %></h1>
+      </div>
+      <span class="studio-status-pill d-none d-md-inline-block" id="studioDraftStatus" aria-live="polite">
+        <%= isEditMode ? tr("posts.editingStatus", "Editing") : tr("posts.readyStatus", "Ready") %>
+      </span>
+    </div>
+
+    <!-- Responsive Device Preview + Metrics -->
+    <div class="d-none d-lg-flex align-items-center gap-2">
+      <div class="studio-device-group" role="group" aria-label="Preview device width">
+        <button type="button" class="studio-device-btn is-active" data-device-mode="desktop" aria-pressed="true" title="Desktop view" aria-label="Desktop view">
+          <i class="bi bi-laptop" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="studio-device-btn" data-device-mode="tablet" aria-pressed="false" title="Tablet view" aria-label="Tablet view">
+          <i class="bi bi-tablet" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="studio-device-btn" data-device-mode="mobile" aria-pressed="false" title="Mobile view" aria-label="Mobile view">
+          <i class="bi bi-phone" aria-hidden="true"></i>
+        </button>
+      </div>
+      <span class="studio-metrics-pill" id="studioMetricsPill" aria-live="polite">0 words · ~1 min read</span>
+    </div>
+
+    <!-- Actions -->
+    <div class="d-flex align-items-center gap-2">
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm rounded-pill d-lg-none"
+        data-toggle-drawer="left"
+        aria-label="Toggle blocks panel"
+      >
+        <i class="bi bi-grid-1x2"></i>
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm rounded-pill d-lg-none"
+        data-toggle-drawer="right"
+        aria-label="Toggle post settings"
+      >
+        <i class="bi bi-sliders"></i>
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-brand-rose btn-sm rounded-pill px-3 fw-semibold"
+        id="studioPreviewBtn"
+      >
+        <i class="bi bi-eye me-1"></i><span class="d-none d-sm-inline">Preview</span>
+      </button>
+      <button
+        type="submit"
+        class="btn btn-brand-rose btn-sm rounded-pill px-3 px-md-4 py-2 fw-semibold"
+        id="studioPublishBtn"
+      >
+        <i class="bi bi-send me-1"></i><%= submitLabel %>
+      </button>
+    </div>
+  </header>
+
+  <% if (typeof error !== "undefined" && error) { %>
+    <div class="container editorial-max pt-3">
+      <%- include('./message') %>
+    </div>
+  <% } %>
+
+  <!-- Screen reader live status announcements -->
+  <div id="studioLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Inline Studio Validation Alert -->
+  <div id="studioValidationAlert" class="container editorial-max pt-3 d-none" role="alert" aria-live="assertive">
+    <div class="alert alert-danger rounded-4 py-2 px-3 small mb-0 d-flex align-items-center justify-content-between">
+      <span id="studioValidationText"></span>
+      <button type="button" class="btn-close btn-sm" id="studioValidationClose" aria-label="Close validation alert"></button>
+    </div>
+  </div>
+
+  <!-- 3-Column Elementor-Style Workspace -->
+  <div class="studio-workspace">
+    <!-- LEFT PANEL: Elements & Templates -->
+    <aside class="studio-panel studio-sidebar-left" id="studioLeftDrawer" aria-label="Editorial blocks and templates">
+      <div class="studio-panel-tabs" role="tablist" aria-label="Studio blocks and templates">
+        <button type="button" id="tabElements" class="studio-panel-tab is-active" data-left-tab="elements" role="tab" aria-selected="true" aria-controls="paneElements">
+          <i class="bi bi-grid-fill me-1" aria-hidden="true"></i>Elements
+        </button>
+        <button type="button" id="tabTemplates" class="studio-panel-tab" data-left-tab="templates" role="tab" aria-selected="false" aria-controls="paneTemplates">
+          <i class="bi bi-layout-text-window-reverse me-1" aria-hidden="true"></i>Templates
+        </button>
+      </div>
+
+      <!-- Elements Tab -->
+      <div class="studio-panel-body" id="paneElements" data-left-pane="elements" role="tabpanel" aria-labelledby="tabElements">
+        <div class="input-group input-group-sm mb-3">
+          <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search text-secondary" aria-hidden="true"></i></span>
+          <input
+            type="search"
+            id="widgetSearchInput"
+            class="form-control border-start-0"
+            placeholder="Search blocks..."
+            aria-label="Search editorial blocks"
+          />
+        </div>
+
+        <p class="studio-section-label">Typography &amp; Editorial</p>
+        <div class="studio-widget-grid">
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="heading" data-block-label="heading h2 title">
+            <i class="bi bi-type-h2" aria-hidden="true"></i>
+            <span>Heading</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="subheading" data-block-label="subheading h3">
+            <i class="bi bi-type-h3" aria-hidden="true"></i>
+            <span>Subheading</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="dropcap" data-block-label="drop cap intro paragraph">
+            <i class="bi bi-paragraph" aria-hidden="true"></i>
+            <span>Drop Cap</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="quote" data-block-label="pull quote blockquote">
+            <i class="bi bi-quote" aria-hidden="true"></i>
+            <span>Pull Quote</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="bulletlist" data-block-label="bullet list ul">
+            <i class="bi bi-list-ul" aria-hidden="true"></i>
+            <span>Bullet List</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="orderedlist" data-block-label="numbered list ol">
+            <i class="bi bi-list-ol" aria-hidden="true"></i>
+            <span>Numbered List</span>
+          </button>
+        </div>
+
+        <p class="studio-section-label">Media &amp; Visuals</p>
+        <div class="studio-widget-grid">
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="image" data-block-label="image photo figure">
+            <i class="bi bi-image" aria-hidden="true"></i>
+            <span>Image Block</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="gallery2" data-block-label="2 column lookbook grid gallery">
+            <i class="bi bi-columns-gap" aria-hidden="true"></i>
+            <span>2-Col Grid</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="divider" data-block-label="divider rule hr">
+            <i class="bi bi-hr" aria-hidden="true"></i>
+            <span>Divider</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="lead" data-block-label="lead summary paragraph">
+            <i class="bi bi-text-left" aria-hidden="true"></i>
+            <span>Lead Deck</span>
+          </button>
+        </div>
+
+        <p class="studio-section-label">Pro Callouts &amp; Layout</p>
+        <div class="studio-widget-grid">
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="callout" data-block-label="designer note callout box">
+            <i class="bi bi-card-text" aria-hidden="true"></i>
+            <span>Designer Note</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="tip" data-block-label="styling tip box">
+            <i class="bi bi-stars" aria-hidden="true"></i>
+            <span>Styling Tip</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="button" data-block-label="cta button link">
+            <i class="bi bi-hand-index-thumb" aria-hidden="true"></i>
+            <span>CTA Button</span>
+          </button>
+          <button type="button" class="studio-widget-card" draggable="true" data-block-type="accordion" data-block-label="accordion faq care guide">
+            <i class="bi bi-chevron-bar-expand" aria-hidden="true"></i>
+            <span>Accordion</span>
+          </button>
+        </div>
+
+        <p class="small text-secondary mt-3 mb-0" style="font-size: 0.72rem;">
+          <i class="bi bi-magic me-1 text-brand-rose" aria-hidden="true"></i>Tip: Click, press Enter, or drag &amp; drop any block onto your story canvas.
+        </p>
+      </div>
+
+      <!-- Templates Tab -->
+      <div class="studio-panel-body d-none" id="paneTemplates" data-left-pane="templates" role="tabpanel" aria-labelledby="tabTemplates">
+        <p class="studio-section-label">1-Click Editorial Layouts</p>
+
+        <button type="button" class="studio-template-card" data-template-id="runway">
+          <div class="studio-template-title"><i class="bi bi-sparkles me-1 text-brand-rose"></i>Runway Review</div>
+          <p class="studio-template-desc">Drop-cap opening, collection highlights, designer pull quote &amp; front-row verdict.</p>
+        </button>
+
+        <button type="button" class="studio-template-card" data-template-id="lookbook">
+          <div class="studio-template-title"><i class="bi bi-camera me-1 text-brand-rose"></i>Street Style Lookbook</div>
+          <p class="studio-template-desc">Lead deck, 2-column outfit breakdown, styling tip &amp; shop-the-look CTA.</p>
+        </button>
+
+        <button type="button" class="studio-template-card" data-template-id="capsule">
+          <div class="studio-template-title"><i class="bi bi-bag-heart me-1 text-brand-rose"></i>Capsule Wardrobe Guide</div>
+          <p class="studio-template-desc">Curated checklist, fabric notes &amp; collapsible care guide accordion.</p>
+        </button>
+
+        <button type="button" class="studio-template-card" data-template-id="spotlight">
+          <div class="studio-template-title"><i class="bi bi-mic me-1 text-brand-rose"></i>Designer Spotlight</div>
+          <p class="studio-template-desc">Interview Q&amp;A structure with highlighted quotes and atelier notes.</p>
+        </button>
+      </div>
+    </aside>
+
+    <!-- CENTER CANVAS: Rich Text Toolbar + Visual Document -->
+    <main class="studio-canvas-area">
+      <!-- Sticky Rich Text Formatting Toolbar -->
+      <div class="studio-rte-toolbar" role="toolbar" aria-label="Rich text formatting">
+        <button type="button" class="studio-rte-btn" data-rte-cmd="undo" title="Undo (Ctrl+Z)" aria-label="Undo">
+          <i class="bi bi-arrow-counterclockwise"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="redo" title="Redo (Ctrl+Y)" aria-label="Redo">
+          <i class="bi bi-arrow-clockwise"></i>
+        </button>
+
+        <span class="studio-rte-divider" aria-hidden="true"></span>
+
+        <select class="studio-rte-select" id="rteBlockSelect" aria-label="Text block format">
+          <option value="P">Paragraph</option>
+          <option value="H2">Heading 2</option>
+          <option value="H3">Heading 3</option>
+          <option value="H4">Heading 4</option>
+          <option value="BLOCKQUOTE">Pull Quote</option>
+        </select>
+
+        <span class="studio-rte-divider" aria-hidden="true"></span>
+
+        <button type="button" class="studio-rte-btn" data-rte-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold">
+          <i class="bi bi-type-bold"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic">
+          <i class="bi bi-type-italic"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline">
+          <i class="bi bi-type-underline"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough">
+          <i class="bi bi-type-strikethrough"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-action="highlight" title="Highlight text" aria-label="Highlight text">
+          <i class="bi bi-highlighter"></i>
+        </button>
+
+        <span class="studio-rte-divider" aria-hidden="true"></span>
+
+        <button type="button" class="studio-rte-btn" data-rte-cmd="justifyLeft" title="Align Left" aria-label="Align Left">
+          <i class="bi bi-text-left"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="justifyCenter" title="Align Center" aria-label="Align Center">
+          <i class="bi bi-text-center"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="justifyRight" title="Align Right" aria-label="Align Right">
+          <i class="bi bi-text-right"></i>
+        </button>
+
+        <span class="studio-rte-divider" aria-hidden="true"></span>
+
+        <button type="button" class="studio-rte-btn" data-rte-cmd="insertUnorderedList" title="Bullet List" aria-label="Bullet List">
+          <i class="bi bi-list-ul"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="insertOrderedList" title="Numbered List" aria-label="Numbered List">
+          <i class="bi bi-list-ol"></i>
+        </button>
+
+        <span class="studio-rte-divider" aria-hidden="true"></span>
+
+        <button type="button" class="studio-rte-btn" data-rte-action="link" title="Insert Link" aria-label="Insert Link">
+          <i class="bi bi-link-45deg"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-action="image" title="Insert Image" aria-label="Insert Image">
+          <i class="bi bi-image"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-action="divider" title="Insert Divider" aria-label="Insert Divider">
+          <i class="bi bi-hr"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="removeFormat" title="Clear Formatting" aria-label="Clear Formatting">
+          <i class="bi bi-eraser"></i>
+        </button>
+      </div>
+
+      <!-- Device Frame -->
+      <div class="studio-canvas-scroll">
+      <div class="studio-device-frame" id="studioDeviceFrame">
+        <!-- Cover Hero Dropzone -->
+        <div
+          id="studioCoverZone"
+          class="studio-cover-zone <%= fd.imageUrl ? 'has-image' : '' %>"
+        >
+          <div id="studioCoverEmpty" class="<%= fd.imageUrl ? 'd-none' : '' %>">
+            <i class="bi bi-image fs-2 text-brand-rose d-block mb-2"></i>
+            <div class="fw-semibold small mb-1"><%= tr("posts.coverDropTitle", "Add an Editorial Cover Image") %></div>
+            <p class="small text-secondary mb-3" style="font-size: 0.76rem;">
+              <%= tr("posts.coverUrlHint", "Upload a photo, paste a direct URL in the right panel, or pick a quick sample") %>
+            </p>
+            <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
+              <label for="postImageFile" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3" style="cursor: pointer;">
+                <i class="bi bi-upload me-1"></i><%= tr("posts.uploadPhoto", "Upload Photo") %>
+              </label>
+              <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-sample-img="/images/featured-luxury.jpg"><%= trCat("Luxury") %></button>
+              <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-sample-img="/images/featured-streetwear.jpg"><%= trCat("Streetwear") %></button>
+              <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-sample-img="/images/featured-minimalist.jpg"><%= trCat("Minimalist") %></button>
+            </div>
+          </div>
+
+          <div id="postImagePreviewWrap" class="<%= fd.imageUrl ? '' : 'd-none' %> position-relative">
+            <img
+              id="postImagePreview"
+              src="<%= fd.imageUrl || '' %>"
+              alt="Post cover preview"
+              referrerpolicy="no-referrer"
+              class="studio-cover-preview-img"
+            />
+            <div class="studio-cover-overlay-actions">
+              <label for="postImageFile" class="btn btn-light btn-sm rounded-pill shadow-sm px-3" style="cursor: pointer;">
+                <i class="bi bi-arrow-repeat me-1"></i>Replace
+              </label>
+              <button type="button" class="btn btn-dark btn-sm rounded-pill shadow-sm px-3" id="studioRemoveCoverBtn">
+                <i class="bi bi-trash3 me-1"></i>Remove
+              </button>
+            </div>
+          </div>
+          <input type="file" id="postImageFile" accept="image/*" class="d-none" data-post-image-file />
+        </div>
+
+        <!-- Inline Editorial Title -->
+        <label for="title" class="visually-hidden"><%= tr("posts.titleLabel", "Post Title") %></label>
+        <input
+          type="text"
+          id="title"
+          name="title"
+          value="<%= fd.title || '' %>"
+          class="studio-title-input"
+          placeholder="<%= tr('posts.titlePlaceholder', 'Your Editorial Headline...') %>"
+          required
+        />
+
+        <!-- Inline Subtitle -->
+        <label for="subtitle" class="visually-hidden"><%= tr("posts.subtitleLabel", "Post Subtitle") %></label>
+        <input
+          type="text"
+          id="subtitle"
+          name="subtitle"
+          value="<%= fd.subtitle || '' %>"
+          class="studio-subtitle-input"
+          placeholder="<%= tr('posts.subtitlePlaceholder', 'Add a compelling subtitle or deck (optional)...') %>"
+        />
+
+        <!-- Author & Live Meta Strip -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small text-secondary mb-4">
+          <div class="d-inline-flex align-items-center gap-2">
+            <img
+              src="<%= writerAvatar %>"
+              alt="<%= writerName %>"
+              width="24"
+              height="24"
+              class="rounded-circle object-fit-cover"
+              onerror="this.src='/images/avatar-3.jpg'"
+            />
+            <span><%= tr("posts.publishingAs", "Publishing as") %> <strong class="text-dark"><%= writerName %></strong></span>
+          </div>
+          <span class="badge rounded-pill bg-light text-secondary fw-normal px-2 py-1" id="studioCanvasReadBadge">
+            <i class="bi bi-clock me-1"></i>1 min read
+          </span>
+        </div>
+
+        <!-- Rich Text ContentEditable Canvas -->
+        <div class="studio-editor-wrap">
+          <div
+            id="richEditorCanvas"
+            class="studio-rich-canvas editorial-rich-content"
+            contenteditable="true"
+            role="textbox"
+            aria-multiline="true"
+            aria-label="<%= tr('posts.storyLabel', 'Post content') %>"
+            data-placeholder="Start writing your fashion story, or click &amp; drag blocks from the Elements panel..."
+          ></div>
+
+          <!-- Hidden synced textarea submitted to POST /posts or /posts/edit/:id -->
+          <textarea
+            id="content"
+            name="content"
+            class="d-none"
+          ><%= fd.content || '' %></textarea>
+        </div>
+
+        <!-- Quick Block Insert Bar -->
+        <div class="studio-quick-bar">
+          <span class="small text-secondary fw-semibold me-1" style="font-size: 0.74rem;">
+            <i class="bi bi-plus-circle me-1 text-brand-rose"></i>Quick add:
+          </span>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-2 py-0" style="font-size: 0.74rem;" data-quick-block="heading">Heading</button>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-2 py-0" style="font-size: 0.74rem;" data-quick-block="dropcap">Drop Cap</button>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-2 py-0" style="font-size: 0.74rem;" data-quick-block="quote">Pull Quote</button>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-2 py-0" style="font-size: 0.74rem;" data-quick-block="image">Image</button>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-2 py-0" style="font-size: 0.74rem;" data-quick-block="callout">Designer Note</button>
+          <button type="button" class="btn btn-light btn-sm rounded-pill px-2 py-0" style="font-size: 0.74rem;" data-quick-block="button">CTA Button</button>
+        </div>
+      </div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: Inspector & Live Card Preview -->
+    <aside class="studio-panel studio-sidebar-right" id="studioRightDrawer" aria-label="Post settings inspector">
+      <div class="studio-panel-tabs" role="tablist" aria-label="Post inspector">
+        <button type="button" id="tabSettings" class="studio-panel-tab is-active" data-right-tab="settings" role="tab" aria-selected="true" aria-controls="paneSettings">
+          <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>Settings
+        </button>
+        <button type="button" id="tabCardPreview" class="studio-panel-tab" data-right-tab="card" role="tab" aria-selected="false" aria-controls="paneCardPreview">
+          <i class="bi bi-card-heading me-1" aria-hidden="true"></i>Feed Card
+        </button>
+      </div>
+
+      <!-- Settings Pane -->
+      <div class="studio-panel-body" id="paneSettings" data-right-pane="settings" role="tabpanel" aria-labelledby="tabSettings">
+        <!-- Category -->
+        <div class="mb-3">
+          <label for="category" class="form-label small fw-semibold text-dark">
+            <%= tr("posts.categoryLabel", "Fashion Category") %> <span class="text-danger">*</span>
+          </label>
+          <select id="category" name="category" class="form-select form-select-sm rounded-3" required>
+            <option value="" disabled <%= !fd.category ? 'selected' : '' %>>
+              <%= tr("posts.selectCategory", "Select a fashion category") %>
+            </option>
+            <% (typeof fashionCategories !== 'undefined' ? fashionCategories : []).forEach((cat) => { %>
+              <option value="<%= cat %>" <%= fd.category === cat ? 'selected' : '' %>>
+                <%= trCat(cat) %>
+              </option>
+            <% }) %>
+          </select>
+        </div>
+
+        <!-- Audience Segmented Toggle -->
+        <div class="mb-3">
+          <label for="visibility" class="form-label small fw-semibold text-dark">
+            <%= tr("posts.audienceLabel", "Audience") %>
+          </label>
+          <select id="visibility" name="visibility" class="d-none">
+            <option value="PUBLIC" <%= fd.visibility !== 'ONLY_ME' ? 'selected' : '' %>><%= tr("post.public", "Public") %></option>
+            <option value="ONLY_ME" <%= fd.visibility === 'ONLY_ME' ? 'selected' : '' %>><%= tr("post.onlyMe", "Only Me") %></option>
+          </select>
+          <div class="studio-audience-toggle" role="group" aria-label="Post visibility">
+            <button type="button" class="studio-audience-btn <%= fd.visibility !== 'ONLY_ME' ? 'is-active' : '' %>" data-vis-choice="PUBLIC" aria-pressed="<%= fd.visibility !== 'ONLY_ME' ? 'true' : 'false' %>">
+              <i class="bi bi-globe2" aria-hidden="true"></i><span><%= tr("post.public", "Public") %></span>
+            </button>
+            <button type="button" class="studio-audience-btn <%= fd.visibility === 'ONLY_ME' ? 'is-active' : '' %>" data-vis-choice="ONLY_ME" aria-pressed="<%= fd.visibility === 'ONLY_ME' ? 'true' : 'false' %>">
+              <i class="bi bi-lock-fill" aria-hidden="true"></i><span><%= tr("post.onlyMe", "Only Me") %></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Style Tags -->
+        <div class="mb-3">
+          <label for="studioTagInput" class="form-label small fw-semibold text-dark">
+            <%= tr("posts.tagsLabel", "Style Tags") %>
+          </label>
+          <div class="input-group input-group-sm">
+            <input
+              type="text"
+              id="studioTagInput"
+              class="form-control rounded-start-3"
+              placeholder="Add tag &amp; press Enter..."
+            />
+            <button type="button" class="btn btn-outline-brand-rose rounded-end-3" id="studioAddTagBtn">
+              Add
+            </button>
+          </div>
+          <input type="hidden" id="tags" name="tags" value="<%= fd.tags || '' %>" />
+          <div id="studioTagChips" class="studio-tag-chips"></div>
+          <div class="form-text text-secondary" style="font-size: 0.72rem;">
+            <%= tr("posts.tagsHint", "Press Enter or comma to add tags (e.g. Cashmere, Paris)") %>
+          </div>
+        </div>
+
+        <!-- Read Time -->
+        <div class="mb-3">
+          <label for="readTime" class="form-label small fw-semibold text-dark">
+            <%= tr("posts.readTimeLabel", "Read Time (minutes)") %>
+          </label>
+          <div class="input-group input-group-sm">
+            <input
+              type="number"
+              id="readTime"
+              name="readTime"
+              min="1"
+              max="180"
+              value="<%= fd.readTime || '' %>"
+              class="form-control rounded-start-3"
+              placeholder="Auto"
+              data-readtime-input
+            />
+            <span class="input-group-text bg-light text-secondary rounded-end-3">
+              <%= tr("posts.readTimeUnit", "min read") %>
+            </span>
+          </div>
+          <div class="form-text text-secondary" style="font-size: 0.72rem;">
+            <%= tr("posts.readTimeHint", "Leave blank to auto-calculate from word count") %>
+          </div>
+        </div>
+
+        <!-- Cover Image URL -->
+        <div class="mb-2">
+          <label for="imageUrl" class="form-label small fw-semibold text-dark">
+            <%= tr("posts.coverUrlLabel", "Cover Image URL") %>
+          </label>
+          <input
+            type="text"
+            id="imageUrl"
+            name="imageUrl"
+            value="<%= fd.imageUrl || '' %>"
+            class="form-control form-control-sm rounded-3"
+            placeholder="https://images.unsplash.com/..."
+            data-post-image-input
+          />
+          <div id="postImageError" class="text-danger small mt-1 d-none" style="font-size: 0.75rem;"></div>
+        </div>
+      </div>
+
+      <!-- Feed Card Preview Pane -->
+      <div class="studio-panel-body d-none" id="paneCardPreview" data-right-pane="card" role="tabpanel" aria-labelledby="tabCardPreview">
+        <p class="studio-section-label">Live Feed Card Preview</p>
+        <div class="studio-mini-card">
+          <img id="miniCardThumb" src="<%= fd.imageUrl || '' %>" alt="Card thumbnail" class="studio-mini-thumb <%= fd.imageUrl ? '' : 'd-none' %>" />
+          <span class="badge rounded-pill badge-fashion-category px-2 py-1 mb-2" style="font-size: 0.7rem;" id="miniCardCategory">
+            <%= fd.category || "Category" %>
+          </span>
+          <h3 class="editorial-serif h6 fw-bold text-dark mb-1" id="miniCardTitle">
+            <%= fd.title || "Your Editorial Headline" %>
+          </h3>
+          <p class="small text-secondary mb-2" style="font-size: 0.76rem; line-height: 1.45;" id="miniCardExcerpt">
+            Your story excerpt will appear here as readers browse the feed.
+          </p>
+          <div class="d-flex flex-wrap gap-1" id="miniCardTags"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</form>
+
+<!-- Insert Link Modal -->
+<div class="modal fade" id="studioLinkModal" tabindex="-1" aria-labelledby="studioLinkModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header border-0 pb-1">
+        <h2 class="modal-title h6 fw-bold" id="studioLinkModalLabel"><i class="bi bi-link-45deg me-1 text-brand-rose"></i>Insert Link</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <div class="mb-2">
+          <label for="studioLinkUrl" class="form-label small fw-medium">URL</label>
+          <input type="url" id="studioLinkUrl" class="form-control form-control-sm rounded-3" placeholder="https://example.com" />
+        </div>
+        <div class="mb-2">
+          <label for="studioLinkText" class="form-label small fw-medium">Display Text (optional)</label>
+          <input type="text" id="studioLinkText" class="form-control form-control-sm rounded-3" placeholder="Read more" />
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-brand-rose btn-sm rounded-pill px-3" id="studioConfirmLinkBtn">Insert Link</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Insert Image Block Modal -->
+<div class="modal fade" id="studioImageModal" tabindex="-1" aria-labelledby="studioImageModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header border-0 pb-1">
+        <h2 class="modal-title h6 fw-bold" id="studioImageModalLabel"><i class="bi bi-image me-1 text-brand-rose"></i>Insert Editorial Image</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <div class="mb-3">
+          <label for="studioInlineImgFile" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3" style="cursor: pointer;">
+            <i class="bi bi-upload me-1"></i>Upload from Device
+          </label>
+          <input type="file" id="studioInlineImgFile" accept="image/*" class="d-none" />
+          <span class="small text-secondary ms-2">or paste a direct URL below</span>
+        </div>
+        <div class="mb-2">
+          <label for="studioInlineImgUrl" class="form-label small fw-medium">Image URL</label>
+          <input type="text" id="studioInlineImgUrl" class="form-control form-control-sm rounded-3" placeholder="https://images.unsplash.com/..." />
+        </div>
+        <div class="mb-2">
+          <label for="studioInlineImgCaption" class="form-label small fw-medium">Caption (optional)</label>
+          <input type="text" id="studioInlineImgCaption" class="form-control form-control-sm rounded-3" placeholder="Runway backstage, Paris Fashion Week" />
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-brand-rose btn-sm rounded-pill px-3" id="studioConfirmImgBtn">Insert Image</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Live Reader Preview Modal -->
+<div class="modal fade" id="studioPreviewModal" tabindex="-1" aria-labelledby="studioPreviewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content rounded-4 border-0 shadow-lg">
+      <div class="modal-header border-bottom">
+        <h2 class="modal-title h6 fw-bold" id="studioPreviewModalLabel"><i class="bi bi-eye me-1 text-brand-rose"></i>Reader Preview</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4 p-md-5">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <span class="badge rounded-pill badge-fashion-category px-3 py-2 fw-medium" id="previewCategoryBadge">Fashion</span>
+          <span class="small text-secondary" id="previewReadTimeBadge"><i class="bi bi-clock me-1"></i>1 min read</span>
+        </div>
+        <h1 class="editorial-serif display-6 fw-bold text-dark mb-2" id="previewTitle"></h1>
+        <p class="lead text-secondary fs-6 mb-3" id="previewSubtitle"></p>
+        <img id="previewCoverImg" src="" alt="Cover preview" class="img-fluid rounded-4 w-100 post-full-img mb-4 d-none" />
+        <div id="previewRichBody" class="editorial-rich-content"></div>
+      </div>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-brand-rose btn-sm rounded-pill px-4" data-bs-dismiss="modal">Back to Studio</button>
+      </div>
+    </div>
+  </div>
+</div>
