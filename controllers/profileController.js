@@ -400,11 +400,6 @@ export async function updateAccountPassword(req, res) {
   const newPassword = typeof req.body.newPassword === "string" ? req.body.newPassword : "";
   const confirmPassword = typeof req.body.confirmPassword === "string" ? req.body.confirmPassword : "";
 
-  if (!currentPassword) {
-    req.session.authError = "Please enter your current password.";
-    return res.redirect("/settings");
-  }
-
   if (newPassword.length < 6) {
     req.session.authError = "New password must be at least 6 characters long.";
     return res.redirect("/settings");
@@ -419,10 +414,16 @@ export async function updateAccountPassword(req, res) {
     const user = await findUserAuthById(userId);
     if (!user) return res.redirect("/auth/login");
 
-    const matches = await bcrypt.compare(currentPassword, user.password);
-    if (!matches) {
-      req.session.authError = "Current password is incorrect.";
-      return res.redirect("/settings");
+    if (user.password) {
+      if (!currentPassword) {
+        req.session.authError = "Please enter your current password.";
+        return res.redirect("/settings");
+      }
+      const matches = await bcrypt.compare(currentPassword, user.password);
+      if (!matches) {
+        req.session.authError = "Current password is incorrect.";
+        return res.redirect("/settings");
+      }
     }
 
     const hashed = await bcrypt.hash(newPassword, 10);

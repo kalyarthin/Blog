@@ -1,7 +1,19 @@
 import bcrypt from "bcryptjs";
 import { parseImageUrl } from "../lib/validators.js";
 import {
+  OAUTH_STATE_TTL_MS,
+  buildAuthorizationUrl,
+  exchangeCodeForProfile,
+  generateOAuthState,
+  generatePkcePair,
+  getOAuthCallbackUrl,
+  getOAuthConfig,
+  isValidOAuthProvider,
+  verifyOAuthState,
+} from "../lib/oauth.js";
+import {
   createUser,
+  findOrCreateOAuthUser,
   findUserByEmail,
   formatTitleCase,
 } from "../models/userModel.js";
@@ -92,6 +104,19 @@ function setSessionUser(req, user) {
   req.session.role = user.role;
 }
 
+function completeUserSignIn(req, res, user, statusMessage) {
+  const preservedLang = req.session.lang;
+  return req.session.regenerate((regenErr) => {
+    if (regenErr) {
+      console.error("Session regenerate error:", regenErr);
+    }
+    if (preservedLang) req.session.lang = preservedLang;
+    setSessionUser(req, user);
+    req.session.status = statusMessage || `Signed in as ${formatTitleCase(user.username)}.`;
+    return res.redirect("/");
+  });
+}
+
 export function showLoginPage(_req, res) {
   return res.render("auth/login", {
     title: "Login",
@@ -125,6 +150,14 @@ export async function login(req, res) {
       });
     }
 
+    if (!user.password) {
+      return res.status(401).render("auth/login", {
+        title: "Login",
+        error: "This account uses social sign-in. Please continue with Google or Facebook.",
+        formData: { email: validation.cleanEmail },
+      });
+    }
+
     const isMatch = await bcrypt.compare(validation.rawPassword, user.password);
     if (!isMatch) {
       return res.status(401).render("auth/login", {
@@ -134,16 +167,12 @@ export async function login(req, res) {
       });
     }
 
-    const preservedLang = req.session.lang;
-    return req.session.regenerate((regenErr) => {
-      if (regenErr) {
-        console.error("Session regenerate error:", regenErr);
-      }
-      if (preservedLang) req.session.lang = preservedLang;
-      setSessionUser(req, user);
-      req.session.status = `Signed in as ${formatTitleCase(user.username)}.`;
-      return res.redirect("/");
-    });
+    return completeUserSignIn(
+      req,
+      res,
+      user,
+      `Signed in as ${formatTitleCase(user.username)}.`,
+    );
   } catch (error) {
     console.error("Login error:", error);
     return res.status(500).render("auth/login", {
@@ -237,6 +266,112 @@ export async function register(req, res) {
         acceptTerms: Boolean(req.body.acceptTerms),
       },
     });
+  }
+}
+
+export function startOAuthLogin(req, res) {
+  const { provider } = req.params;
+  if (!isValidOAuthProvider(provider)) {
+    return res.status(404).redirect("/auth/login");
+  }
+
+  const config = getOAuthConfig(provider);
+  if (!config || !config.configured) {
+    req.session.authError = `${config?.label || "Social"} sign-in is not configured yet. Please add ${config?.clientIdEnv} and ${config?.clientSecretEnv} to your .env file.`;
+    return res.redirect("/auth/login");
+  }
+
+  const state = generateOAuthState();
+  const pkce = config.usesPkce ? generatePkcePair() : null;
+  req.session.oauth = {
+    provider,
+    state,
+    codeVerifier: pkce ? pkce.codeVerifier : null,
+    createdAt: Date.now(),
+  };
+
+  const redirectUri = getOAuthCallbackUrl(req, provider);
+  const authUrl = buildAuthorizationUrl({
+    provider,
+    redirectUri,
+    state,
+    codeChallenge: pkce ? pkce.codeChallenge : null,
+  });
+
+  return req.session.save((err) => {
+    if (err) {
+      console.error("Failed to save OAuth state in session:", err);
+      req.session.authError = `Unable to start ${config.label} sign-in right now.`;
+      return res.redirect("/auth/login");
+    }
+    return res.redirect(authUrl);
+  });
+}
+
+export async function handleOAuthCallback(req, res) {
+  const { provider } = req.params;
+  if (!isValidOAuthProvider(provider)) {
+    return res.status(404).redirect("/auth/login");
+  }
+
+  const config = getOAuthConfig(provider);
+  const oauthSession = req.session.oauth;
+  delete req.session.oauth;
+
+  if (req.query.error) {
+    req.session.authError = `${config.label} sign-in was cancelled or denied.`;
+    return res.redirect("/auth/login");
+  }
+
+  const isExpired =
+    !oauthSession ||
+    typeof oauthSession.createdAt !== "number" ||
+    Date.now() - oauthSession.createdAt > OAUTH_STATE_TTL_MS;
+
+  if (
+    isExpired ||
+    oauthSession.provider !== provider ||
+    !verifyOAuthState(oauthSession.state, req.query.state)
+  ) {
+    req.session.authError = "Your sign-in session expired or failed verification. Please try again.";
+    return res.redirect("/auth/login");
+  }
+
+  const code = typeof req.query.code === "string" ? req.query.code.trim() : "";
+  if (!code) {
+    req.session.authError = `${config.label} did not return an authorization code.`;
+    return res.redirect("/auth/login");
+  }
+
+  try {
+    const redirectUri = getOAuthCallbackUrl(req, provider);
+    const profile = await exchangeCodeForProfile({
+      provider,
+      code,
+      redirectUri,
+      codeVerifier: oauthSession.codeVerifier || null,
+    });
+
+    const result = await findOrCreateOAuthUser(profile);
+    if (result.error === "EMAIL_REQUIRED") {
+      req.session.authError = `Your ${config.label} account did not share an email address. Please allow email permission or sign in with Gmail.`;
+      return res.redirect("/auth/login");
+    }
+    if (result.error === "EMAIL_NOT_VERIFIED") {
+      req.session.authError = `Your ${config.label} email is not verified, so it cannot be linked to an existing account.`;
+      return res.redirect("/auth/login");
+    }
+
+    return completeUserSignIn(
+      req,
+      res,
+      result.user,
+      `Signed in with ${config.label} as ${formatTitleCase(result.user.username)}.`,
+    );
+  } catch (error) {
+    console.error(`${config.label} OAuth callback error:`, error);
+    req.session.authError = `Unable to complete ${config.label} sign-in right now. Please try again.`;
+    return res.redirect("/auth/login");
   }
 }
 

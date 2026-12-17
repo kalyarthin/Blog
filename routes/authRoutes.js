@@ -1,11 +1,13 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
 import {
+  handleOAuthCallback,
   login,
   logout,
   register,
   showLoginPage,
   showRegisterPage,
+  startOAuthLogin,
 } from "../controllers/authController.js";
 import { redirectIfAuthenticated } from "../middleware/authMiddleware.js";
 
@@ -24,5 +26,7 @@ router.post("/login", authRateLimiter, redirectIfAuthenticated, login);
 router.get("/register", redirectIfAuthenticated, showRegisterPage);
 router.post("/register", authRateLimiter, redirectIfAuthenticated, register);
 router.post("/logout", logout);
+router.get("/:provider(google|facebook)", authRateLimiter, redirectIfAuthenticated, startOAuthLogin);
+router.get("/:provider(google|facebook)/callback", authRateLimiter, redirectIfAuthenticated, handleOAuthCallback);
 
 export default router;

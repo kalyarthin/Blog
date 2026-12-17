@@ -143,6 +143,91 @@ export async function createUser({ username, email, password, avatarUrl = null }
   });
 }
 
+export async function findOrCreateOAuthUser({
+  provider,
+  providerAccountId,
+  email,
+  emailVerified = false,
+  name = "",
+  avatarUrl = null,
+}) {
+  const existingOAuth = await prisma.oAuthAccount.findUnique({
+    where: {
+      provider_providerAccountId: {
+        provider,
+        providerAccountId,
+      },
+    },
+    include: {
+      user: { select: USER_PROFILE_SELECT },
+    },
+  });
+
+  if (existingOAuth?.user) {
+    return { user: existingOAuth.user, isNewUser: false };
+  }
+
+  if (!email) {
+    return { error: "EMAIL_REQUIRED" };
+  }
+
+  const existingUser = await prisma.user.findUnique({
+    where: { email },
+    select: USER_PROFILE_SELECT,
+  });
+
+  if (existingUser) {
+    if (!emailVerified) {
+      return { error: "EMAIL_NOT_VERIFIED" };
+    }
+
+    const linkedUser = await prisma.$transaction(async (tx) => {
+      await tx.oAuthAccount.create({
+        data: {
+          provider,
+          providerAccountId,
+          email,
+          userId: existingUser.id,
+        },
+      });
+
+      if (!existingUser.avatarUrl && avatarUrl) {
+        return tx.user.update({
+          where: { id: existingUser.id },
+          data: { avatarUrl },
+          select: USER_PROFILE_SELECT,
+        });
+      }
+
+      return existingUser;
+    });
+
+    return { user: linkedUser, isNewUser: false };
+  }
+
+  const fallbackName = email.split("@")[0] || "Fashion Writer";
+  const displayName = formatTitleCase(name || fallbackName) || "Fashion Writer";
+
+  const createdUser = await prisma.user.create({
+    data: {
+      username: displayName,
+      email,
+      password: null,
+      avatarUrl: avatarUrl || null,
+      oauthAccounts: {
+        create: {
+          provider,
+          providerAccountId,
+          email,
+        },
+      },
+    },
+    select: USER_PROFILE_SELECT,
+  });
+
+  return { user: createdUser, isNewUser: true };
+}
+
 export async function updateUserProfile(id, data) {
   const updatePayload = {};
   if (typeof data.username === "string" && data.username.trim()) {

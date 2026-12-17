@@ -165,10 +165,21 @@
           </form>
 
           <div class="auth-or-divider my-3">
-            <span><%= tr("auth.or", "or") %></span>
+            <span><%= tr("auth.orContinueWith", "or continue with") %></span>
           </div>
 
-          <div class="text-center small text-secondary">
+          <div class="d-grid gap-2 mb-4" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+            <a href="/auth/google" class="btn social-oauth-btn rounded-pill py-2 fw-medium d-inline-flex align-items-center justify-content-center gap-2">
+              <i class="bi bi-google" aria-hidden="true"></i>
+              <span>Google</span>
+            </a>
+            <a href="/auth/facebook" class="btn social-oauth-btn rounded-pill py-2 fw-medium d-inline-flex align-items-center justify-content-center gap-2">
+              <i class="bi bi-facebook" aria-hidden="true"></i>
+              <span>Facebook</span>
+            </a>
+          </div>
+
+          <div class="text-center small text-secondary pt-3 editorial-divider-top">
             <%= tr("auth.haveAccount", "Already have an account?") %>
             <a href="/auth/login" class="text-brand-rose fw-semibold text-decoration-none">
               <%= tr("auth.signInRightAway", "Sign in right away") %>
