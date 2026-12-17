@@ -38,7 +38,7 @@
           </div>
 
           <h1 class="editorial-serif display-6 fw-bold text-dark mb-2">
-            <%= post.title %>
+            <%- typeof renderTitleHtml === 'function' ? renderTitleHtml(post.title) : post.title %>
           </h1>
 
           <% if (post.subtitle) { %>
@@ -66,7 +66,7 @@
             <div class="mb-4">
               <img
                 src="<%= post.imageUrl %>"
-                alt="<%= post.title %>"
+                alt="<%= typeof stripHtml === 'function' ? stripHtml(post.title) : post.title %>"
                 referrerpolicy="no-referrer"
                 class="img-fluid rounded-4 w-100 post-full-img"
                 onerror="this.parentElement.classList.add('d-none')"

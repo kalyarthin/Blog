@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderPostContentHtml, sanitizePostHtml, stripHtmlToText } from "../lib/htmlSanitizer.js";
+import {
+  renderPostContentHtml,
+  renderPostTitleHtml,
+  sanitizeInlineTitleHtml,
+  sanitizePostHtml,
+  stripHtmlToText,
+} from "../lib/htmlSanitizer.js";
 
 test("sanitizePostHtml preserves allowed Elementor editorial blocks and classes", () => {
   const input =
@@ -53,4 +59,24 @@ test("renderPostContentHtml handles legacy plain text safely", () => {
   const legacy = "Line 1 <script>bad</script>\nLine 2\n\nPara 2";
   const rendered = renderPostContentHtml(legacy);
   assert.equal(rendered, "<p>Line 1 &lt;script&gt;bad&lt;/script&gt;<br>Line 2</p><p>Para 2</p>");
+});
+
+test("sanitizeInlineTitleHtml preserves inline formatting and strips XSS/block tags", () => {
+  const input =
+    '<strong>Bold</strong> <u>Underlined</u> <span class="ed-highlight">Highlight</span>' +
+    '<div style="text-align: center;">Centered</div>' +
+    '<script>alert(1)</script><h2 onclick="evil()">Heading</h2>';
+  const out = sanitizeInlineTitleHtml(input);
+  assert.ok(out.includes("<strong>Bold</strong>"));
+  assert.ok(out.includes("<u>Underlined</u>"));
+  assert.ok(out.includes('<span class="ed-highlight">Highlight</span>'));
+  assert.ok(out.includes('<span style="display: block; text-align: center;">Centered</span>'));
+  assert.ok(!out.includes("<script"));
+  assert.ok(!out.includes("<h2"));
+  assert.ok(!out.includes("onclick"));
+});
+
+test("renderPostTitleHtml escapes plain titles and renders formatted titles safely", () => {
+  assert.equal(renderPostTitleHtml("A & B <script>"), "A &amp; B &lt;script&gt;");
+  assert.equal(renderPostTitleHtml("<b>Paris</b> <u>Edit</u>"), "<b>Paris</b> <u>Edit</u>");
 });

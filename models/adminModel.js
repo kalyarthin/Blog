@@ -5,7 +5,12 @@ export const ADMIN_ROLES = ["USER", "ADMIN"];
 export const ADMIN_PAGE_SIZE_OPTIONS = [5, 10, 20, 50];
 const ADMIN_VISIBLE_MEMBER_WHERE = {
   role: "USER",
-  OR: [{ isSeeded: true }, { lastLoginAt: { not: null } }],
+  OR: [
+    { isSeeded: true },
+    { lastLoginAt: { not: null } },
+    { posts: { some: {} } },
+    { comments: { some: {} } },
+  ],
 };
 
 function normalizePage(rawPage) {
