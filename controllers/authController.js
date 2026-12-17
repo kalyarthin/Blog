@@ -97,6 +97,14 @@ function validateAuthInput({
   };
 }
 
+function saveAndRedirect(req, res, url) {
+  if (!req.session) return res.redirect(url);
+  return req.session.save((err) => {
+    if (err) console.error("Session save error before redirect:", err);
+    return res.redirect(url);
+  });
+}
+
 function setSessionUser(req, user) {
   req.session.userId = user.id;
   req.session.username = formatTitleCase(user.username);
@@ -290,7 +298,7 @@ export function startOAuthLogin(req, res) {
   const config = getOAuthConfig(provider);
   if (!config || !config.configured) {
     req.session.authError = `${config?.label || "Social"} sign-in is not configured yet. Please add ${config?.clientIdEnv} and ${config?.clientSecretEnv} to your .env file.`;
-    return res.redirect("/auth/login");
+    return saveAndRedirect(req, res, "/auth/login");
   }
 
   const state = generateOAuthState();
@@ -332,7 +340,7 @@ export async function handleOAuthCallback(req, res) {
 
   if (req.query.error) {
     req.session.authError = `${config.label} sign-in was cancelled or denied.`;
-    return res.redirect("/auth/login");
+    return saveAndRedirect(req, res, "/auth/login");
   }
 
   const isExpired =
@@ -346,13 +354,13 @@ export async function handleOAuthCallback(req, res) {
     !verifyOAuthState(oauthSession.state, req.query.state)
   ) {
     req.session.authError = "Your sign-in session expired or failed verification. Please try again.";
-    return res.redirect("/auth/login");
+    return saveAndRedirect(req, res, "/auth/login");
   }
 
   const code = typeof req.query.code === "string" ? req.query.code.trim() : "";
   if (!code) {
     req.session.authError = `${config.label} did not return an authorization code.`;
-    return res.redirect("/auth/login");
+    return saveAndRedirect(req, res, "/auth/login");
   }
 
   try {
@@ -367,11 +375,11 @@ export async function handleOAuthCallback(req, res) {
     const result = await findOrCreateOAuthUser(profile);
     if (result.error === "EMAIL_REQUIRED") {
       req.session.authError = `Your ${config.label} account did not share an email address. Please allow email permission or sign in with Gmail.`;
-      return res.redirect("/auth/login");
+      return saveAndRedirect(req, res, "/auth/login");
     }
     if (result.error === "EMAIL_NOT_VERIFIED") {
       req.session.authError = `Your ${config.label} email is not verified, so it cannot be linked to an existing account.`;
-      return res.redirect("/auth/login");
+      return saveAndRedirect(req, res, "/auth/login");
     }
 
     return completeUserSignIn(
@@ -383,7 +391,7 @@ export async function handleOAuthCallback(req, res) {
   } catch (error) {
     console.error(`${config.label} OAuth callback error:`, error);
     req.session.authError = `Unable to complete ${config.label} sign-in right now. Please try again.`;
-    return res.redirect("/auth/login");
+    return saveAndRedirect(req, res, "/auth/login");
   }
 }
 
