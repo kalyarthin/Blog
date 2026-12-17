@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const hiddenContent = document.getElementById("content");
   if (!form || !editor || !hiddenContent) return;
 
+  const titleEditor = document.getElementById("titleEditor");
   const titleInput = document.getElementById("title");
   const subtitleInput = document.getElementById("subtitle");
   const categorySelect = document.getElementById("category");
@@ -35,7 +36,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 30);
   };
 
-  let savedRange = null;
+  let activeEditable = editor;
+  let savedEditorRange = null;
+  let savedTitleRange = null;
+
+  try {
+    document.execCommand("defaultParagraphSeparator", false, "p");
+  } catch {
+    // Ignore if unsupported
+  }
 
   const escapeHtml = (str) =>
     String(str)
@@ -44,14 +53,70 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
 
-  const plainTextFromEditor = () =>
-    (editor.innerText || editor.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  const plainTextFromEl = (el) =>
+    (el?.innerText || el?.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+
+  const plainTextFromEditor = () => plainTextFromEl(editor);
+  const plainTextFromTitle = () => plainTextFromEl(titleEditor);
+
+  const syncHiddenTitle = () => {
+    if (!titleEditor || !titleInput) return;
+    const plain = plainTextFromTitle();
+    titleInput.value = plain ? titleEditor.innerHTML.trim() : "";
+  };
 
   const syncHiddenContent = () => {
     const html = editor.innerHTML.trim();
     const plain = plainTextFromEditor();
     hiddenContent.value = plain || /<img\b|<hr\b/i.test(html) ? html : "";
   };
+
+  // Hydrate title editor from initial hidden textarea value
+  if (titleEditor && titleInput) {
+    const initialTitleRaw = (titleInput.value || "").trim();
+    if (initialTitleRaw) {
+      const looksLikeHtml = /<(strong|b|em|i|u|s|del|span|a|div|p)\b[^>]*>/i.test(initialTitleRaw);
+      if (looksLikeHtml) {
+        titleEditor.innerHTML = initialTitleRaw;
+      } else {
+        titleEditor.textContent = initialTitleRaw;
+      }
+    }
+
+    titleEditor.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (subtitleInput) subtitleInput.focus();
+        else editor.focus();
+      }
+    });
+
+    titleEditor.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const text = (e.clipboardData || window.clipboardData).getData("text/plain").replace(/\r?\n+/g, " ");
+      document.execCommand("insertText", false, text);
+      syncHiddenTitle();
+      updateMetricsAndPreview();
+    });
+
+    titleEditor.addEventListener("focus", () => {
+      activeEditable = titleEditor;
+    });
+
+    titleEditor.addEventListener("input", () => {
+      syncHiddenTitle();
+      if (statusPill) statusPill.textContent = "Editing";
+      updateMetricsAndPreview();
+    });
+  }
+
+  // Skip-to-editor link support (#title -> focus titleEditor)
+  document.querySelector('a[href="#title"]')?.addEventListener("click", (e) => {
+    if (titleEditor) {
+      e.preventDefault();
+      titleEditor.focus();
+    }
+  });
 
   // Hydrate editor from initial textarea content (supports both HTML and legacy plain text)
   const initialRaw = (hiddenContent.value || "").trim();
@@ -67,54 +132,490 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Selection save/restore helpers for modals
-  const saveSelection = () => {
+  editor.addEventListener("focus", () => {
+    activeEditable = editor;
+  });
+
+  // Selection save/restore helpers for modals & toolbar
+  const saveSelection = (target = activeEditable) => {
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0) {
       const range = sel.getRangeAt(0);
-      if (editor.contains(range.commonAncestorContainer)) {
-        savedRange = range.cloneRange();
+      if (titleEditor && titleEditor.contains(range.commonAncestorContainer)) {
+        savedTitleRange = range.cloneRange();
+        activeEditable = titleEditor;
+      } else if (editor.contains(range.commonAncestorContainer)) {
+        savedEditorRange = range.cloneRange();
+        if (target !== titleEditor) activeEditable = editor;
       }
     }
   };
 
-  const restoreSelection = () => {
-    editor.focus();
-    if (!savedRange) return;
+  const restoreSelection = (target = activeEditable) => {
+    const el = target === titleEditor && titleEditor ? titleEditor : editor;
+    const range = el === titleEditor ? savedTitleRange : savedEditorRange;
+    el.focus();
+    if (!range || !range.commonAncestorContainer || !range.commonAncestorContainer.isConnected) return;
+    if (!el.contains(range.commonAncestorContainer)) return;
     const sel = window.getSelection();
     if (sel) {
       sel.removeAllRanges();
-      sel.addRange(savedRange);
+      sel.addRange(range);
     }
   };
 
-  const insertHtmlAtCursor = (html) => {
-    restoreSelection();
+  const insertHtmlAtCursor = (html, target = activeEditable) => {
+    const el = target === titleEditor && titleEditor ? titleEditor : editor;
+    restoreSelection(el);
     if (document.queryCommandSupported && document.queryCommandSupported("insertHTML")) {
       document.execCommand("insertHTML", false, html);
     } else {
-      editor.insertAdjacentHTML("beforeend", html);
+      el.insertAdjacentHTML("beforeend", html);
     }
+    syncHiddenTitle();
     syncHiddenContent();
     updateMetricsAndPreview();
   };
 
-  // Block Templates Library (Elementor-Style Widgets)
+  const BLOCK_SPLIT_SELECTOR = "p, div, li, h1, h2, h3, h4, h5, h6, blockquote, summary";
+
+  const extractSelectedHtmlLines = (range) => {
+    if (!range || range.collapsed) return [];
+    const frag = range.cloneContents();
+    const tmp = document.createElement("div");
+    tmp.appendChild(frag);
+    const lines = [];
+
+    const flushTextOrInline = (nodeList) => {
+      const wrap = document.createElement("div");
+      nodeList.forEach((n) => wrap.appendChild(n));
+      const parts = wrap.innerHTML.split(/<br\s*\/?>/i);
+      parts.forEach((part) => {
+        const probe = document.createElement("div");
+        probe.innerHTML = part;
+        const txt = (probe.textContent || "").replace(/\u00a0/g, " ").trim();
+        if (txt) lines.push(part.trim());
+      });
+    };
+
+    const inlineBuf = [];
+    const flushInlineBuf = () => {
+      if (inlineBuf.length > 0) {
+        flushTextOrInline(inlineBuf.splice(0, inlineBuf.length));
+      }
+    };
+
+    const walk = (parent) => {
+      [...parent.childNodes].forEach((child) => {
+        if (child.nodeType === Node.ELEMENT_NODE && child.matches(BLOCK_SPLIT_SELECTOR)) {
+          flushInlineBuf();
+          if (child.querySelector(BLOCK_SPLIT_SELECTOR)) {
+            walk(child);
+          } else {
+            flushTextOrInline([...child.cloneNode(true).childNodes]);
+          }
+        } else {
+          inlineBuf.push(child.cloneNode(true));
+        }
+      });
+      flushInlineBuf();
+    };
+
+    walk(tmp);
+    return lines;
+  };
+
+  const getTopLevelBlock = (node) => {
+    let cur = node && node.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+    while (cur && cur.parentElement && cur.parentElement !== editor) {
+      cur = cur.parentElement;
+    }
+    return cur && cur.parentElement === editor ? cur : null;
+  };
+
+  const getSimpleTextBlock = (node) => {
+    const el = node && node.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+    if (!el || !editor.contains(el)) return null;
+    const block = el.closest("p, h2, h3, h4, blockquote");
+    return block && editor.contains(block) ? block : null;
+  };
+
+  const isBlockEmpty = (el) => {
+    if (!el) return true;
+    const txt = (el.textContent || "").replace(/\u00a0/g, " ").trim();
+    return txt.length === 0 && !el.querySelector("img, hr");
+  };
+
+  const placeCursorInside = (el, toEnd = false) => {
+    if (!el) return;
+    const sel = window.getSelection();
+    if (!sel) return;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(!toEnd);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    saveSelection(editor);
+  };
+
+  const selectNodeText = (el) => {
+    if (!el) return;
+    const sel = window.getSelection();
+    if (!sel) return;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    saveSelection(editor);
+  };
+
+  const CONTAINER_SELECTOR = ".ed-grid-2, .ed-accordion, .ed-callout, .ed-tip, .ed-quote, .ed-btn-wrap";
+  const SIMPLE_CONVERT_TYPES = new Set(["heading", "subheading", "dropcap", "lead", "quote", "bulletlist", "orderedlist", "paragraph"]);
+
+  const buildBlockHtml = (type, linesHtml, currentBlock) => {
+    const hasLines = linesHtml.length > 0;
+    const joinedInline = linesHtml.join(" ");
+    const joinedBr = linesHtml.join("<br>");
+
+    switch (type) {
+      case "paragraph":
+        return {
+          html: hasLines ? `<p>${joinedBr}</p>` : `<p><br></p>`,
+          focusSelector: "p",
+        };
+      case "heading":
+        if (currentBlock && currentBlock.tagName === "H2") {
+          return { html: hasLines ? `<p>${joinedBr}</p>` : `<p><br></p>`, focusSelector: "p" };
+        }
+        return {
+          html: hasLines ? `<h2>${joinedBr}</h2>` : `<h2 data-placeholder="Heading..."><br></h2>`,
+          focusSelector: "h2",
+        };
+      case "subheading":
+        if (currentBlock && currentBlock.tagName === "H3") {
+          return { html: hasLines ? `<p>${joinedBr}</p>` : `<p><br></p>`, focusSelector: "p" };
+        }
+        return {
+          html: hasLines ? `<h3>${joinedBr}</h3>` : `<h3 data-placeholder="Subheading..."><br></h3>`,
+          focusSelector: "h3",
+        };
+      case "dropcap":
+        if (currentBlock && currentBlock.classList.contains("ed-dropcap")) {
+          return { html: hasLines ? `<p>${joinedInline}</p>` : `<p><br></p>`, focusSelector: "p" };
+        }
+        return {
+          html: hasLines
+            ? `<p class="ed-dropcap">${joinedInline}</p>`
+            : `<p class="ed-dropcap" data-placeholder="Write drop-cap paragraph..."><br></p>`,
+          focusSelector: "p.ed-dropcap",
+        };
+      case "lead":
+        if (currentBlock && currentBlock.classList.contains("ed-lead")) {
+          return { html: hasLines ? `<p>${joinedInline}</p>` : `<p><br></p>`, focusSelector: "p" };
+        }
+        return {
+          html: hasLines
+            ? `<p class="ed-lead">${joinedInline}</p>`
+            : `<p class="ed-lead" data-placeholder="Write lead summary..."><br></p>`,
+          focusSelector: "p.ed-lead",
+        };
+      case "quote":
+        if (currentBlock && (currentBlock.tagName === "BLOCKQUOTE" || currentBlock.classList.contains("ed-quote"))) {
+          return { html: hasLines ? `<p>${joinedBr}</p>` : `<p><br></p>`, focusSelector: "p" };
+        }
+        return {
+          html: hasLines
+            ? `<blockquote class="ed-quote">${joinedBr}</blockquote>`
+            : `<blockquote class="ed-quote" data-placeholder="Write quote..."><br></blockquote><p><br></p>`,
+          focusSelector: "blockquote.ed-quote",
+        };
+      case "bulletlist":
+        if (currentBlock && currentBlock.tagName === "UL") {
+          return { html: linesHtml.map((l) => `<p>${l}</p>`).join("") || `<p><br></p>`, focusSelector: "p" };
+        }
+        return {
+          html: hasLines
+            ? `<ul>${linesHtml.map((l) => `<li>${l}</li>`).join("")}</ul>`
+            : `<ul><li data-placeholder="List item..."><br></li></ul>`,
+          focusSelector: "li",
+        };
+      case "orderedlist":
+        if (currentBlock && currentBlock.tagName === "OL") {
+          return { html: linesHtml.map((l) => `<p>${l}</p>`).join("") || `<p><br></p>`, focusSelector: "p" };
+        }
+        return {
+          html: hasLines
+            ? `<ol>${linesHtml.map((l) => `<li>${l}</li>`).join("")}</ol>`
+            : `<ol><li data-placeholder="List item..."><br></li></ol>`,
+          focusSelector: "li",
+        };
+      case "divider":
+        return {
+          html: `<hr class="ed-divider"><p><br></p>`,
+          focusSelector: "p",
+        };
+      case "callout": {
+        let html;
+        if (linesHtml.length >= 2) {
+          html = `<div class="ed-callout"><div class="ed-callout-title">${linesHtml[0]}</div><div class="ed-callout-body">${linesHtml.slice(1).join("<br>")}</div></div><p><br></p>`;
+        } else if (linesHtml.length === 1) {
+          html = `<div class="ed-callout"><div class="ed-callout-title" data-placeholder="Note title..."><br></div><div class="ed-callout-body">${linesHtml[0]}</div></div><p><br></p>`;
+        } else {
+          html = `<div class="ed-callout"><div class="ed-callout-title" data-placeholder="Note title..."><br></div><div class="ed-callout-body" data-placeholder="Write note..."><br></div></div><p><br></p>`;
+        }
+        return { html, focusSelector: ".ed-callout-body" };
+      }
+      case "tip":
+        return {
+          html: hasLines
+            ? `<div class="ed-tip">${joinedBr}</div><p><br></p>`
+            : `<div class="ed-tip" data-placeholder="Write styling tip..."><br></div><p><br></p>`,
+          focusSelector: ".ed-tip",
+        };
+      case "button": {
+        const plainBtnText = (() => {
+          const d = document.createElement("div");
+          d.innerHTML = joinedInline;
+          return (d.textContent || "").trim();
+        })();
+        return {
+          html: plainBtnText
+            ? `<div class="ed-btn-wrap"><a href="/posts" class="ed-btn">${escapeHtml(plainBtnText)}</a></div><p><br></p>`
+            : `<div class="ed-btn-wrap"><a href="/posts" class="ed-btn" data-placeholder="Button text..."><br></a></div><p><br></p>`,
+          focusSelector: ".ed-btn",
+        };
+      }
+      case "accordion": {
+        let html;
+        let focusSelector = "details.ed-accordion > p";
+        if (linesHtml.length >= 2) {
+          html = `<details class="ed-accordion" open><summary>${linesHtml[0]}</summary><p>${linesHtml.slice(1).join("<br>")}</p></details><p><br></p>`;
+        } else if (linesHtml.length === 1) {
+          html = `<details class="ed-accordion" open><summary>${linesHtml[0]}</summary><p data-placeholder="Accordion content..."><br></p></details><p><br></p>`;
+        } else {
+          html = `<details class="ed-accordion" open><summary data-placeholder="Accordion title..."><br></summary><p data-placeholder="Accordion content..."><br></p></details><p><br></p>`;
+          focusSelector = "details.ed-accordion > summary";
+        }
+        return { html, focusSelector };
+      }
+      case "gallery2": {
+        let col1Html = `<p data-placeholder="Column 1..."><br></p>`;
+        let col2Html = `<p data-placeholder="Column 2..."><br></p>`;
+        if (linesHtml.length >= 2) {
+          const mid = Math.ceil(linesHtml.length / 2);
+          col1Html = linesHtml.slice(0, mid).map((l) => `<p>${l}</p>`).join("");
+          col2Html = linesHtml.slice(mid).map((l) => `<p>${l}</p>`).join("");
+        } else if (linesHtml.length === 1) {
+          col1Html = `<p>${linesHtml[0]}</p>`;
+        }
+        return {
+          html: `<div class="ed-grid-2"><div class="ed-grid-col">${col1Html}</div><div class="ed-grid-col">${col2Html}</div></div><p><br></p>`,
+          focusSelector: ".ed-grid-col p",
+        };
+      }
+      default:
+        return null;
+    }
+  };
+
+  const insertBlockIntoCanvas = (type) => {
+    restoreSelection(editor);
+    const sel = window.getSelection();
+    let range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+    if (!range || !editor.contains(range.commonAncestorContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+    }
+
+    const anchorEl =
+      range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
+
+    const topBlock = getTopLevelBlock(range.commonAncestorContainer);
+    const simpleBlock = getSimpleTextBlock(range.commonAncestorContainer);
+    const enclosingContainer = anchorEl ? anchorEl.closest(CONTAINER_SELECTOR) : null;
+    const isTopLevelSimple = Boolean(
+      topBlock &&
+        simpleBlock &&
+        topBlock === simpleBlock &&
+        !enclosingContainer,
+    );
+
+    let linesHtml = [];
+    let replaceWholeTopBlock = false;
+    let currentBlockForToggle = null;
+
+    if (!range.collapsed) {
+      linesHtml = extractSelectedHtmlLines(range);
+      if (isTopLevelSimple) {
+        const blockText = (topBlock.textContent || "").replace(/\u00a0/g, " ").trim();
+        const selText = (range.toString() || "").replace(/\u00a0/g, " ").trim();
+        if (blockText && selText === blockText) {
+          replaceWholeTopBlock = true;
+          currentBlockForToggle = topBlock;
+        }
+      } else if (topBlock && (topBlock.tagName === "UL" || topBlock.tagName === "OL")) {
+        const blockText = (topBlock.textContent || "").replace(/\u00a0/g, " ").trim();
+        const selText = (range.toString() || "").replace(/\u00a0/g, " ").trim();
+        if (blockText && selText === blockText) {
+          replaceWholeTopBlock = true;
+          currentBlockForToggle = topBlock;
+        }
+      }
+    } else if (SIMPLE_CONVERT_TYPES.has(type) && isTopLevelSimple && !isBlockEmpty(topBlock)) {
+      // Word-like behavior: cursor inside a non-empty paragraph/heading converts that block
+      linesHtml = extractSelectedHtmlLines((() => {
+        const r = document.createRange();
+        r.selectNodeContents(topBlock);
+        return r;
+      })());
+      replaceWholeTopBlock = true;
+      currentBlockForToggle = topBlock;
+    } else if (
+      (type === "bulletlist" || type === "orderedlist") &&
+      topBlock &&
+      (topBlock.tagName === "UL" || topBlock.tagName === "OL")
+    ) {
+      linesHtml = [...topBlock.querySelectorAll("li")].map((li) => li.innerHTML.trim()).filter(Boolean);
+      replaceWholeTopBlock = true;
+      currentBlockForToggle = topBlock;
+    }
+
+    const built = buildBlockHtml(type, linesHtml, currentBlockForToggle);
+    if (!built) return;
+
+    const tpl = document.createElement("template");
+    tpl.innerHTML = built.html;
+    const insertedNodes = [...tpl.content.childNodes];
+    const focusTarget = built.focusSelector ? tpl.content.querySelector(built.focusSelector) : null;
+
+    if (replaceWholeTopBlock && topBlock && editor.contains(topBlock)) {
+      // Replace the entire top-level block cleanly (no nesting)
+      let refNode = topBlock;
+      insertedNodes.forEach((node) => {
+        refNode.after(node);
+        refNode = node;
+      });
+      topBlock.remove();
+    } else if (!range.collapsed) {
+      if (isTopLevelSimple && topBlock && editor.contains(topBlock)) {
+        // Partial selection inside a top-level <p>/<h2>/etc.: split cleanly so block is never nested inside <p>
+        const beforeRange = document.createRange();
+        beforeRange.setStart(topBlock, 0);
+        beforeRange.setEnd(range.startContainer, range.startOffset);
+
+        const afterRange = document.createRange();
+        afterRange.setStart(range.endContainer, range.endOffset);
+        afterRange.setEnd(topBlock, topBlock.childNodes.length);
+
+        const beforeFrag = beforeRange.cloneContents();
+        const afterFrag = afterRange.cloneContents();
+        const tag = topBlock.tagName.toLowerCase();
+
+        const beforeEl = document.createElement(tag);
+        if (topBlock.className) beforeEl.className = topBlock.className;
+        beforeEl.appendChild(beforeFrag);
+
+        const afterEl = document.createElement(tag);
+        if (topBlock.className) afterEl.className = topBlock.className;
+        afterEl.appendChild(afterFrag);
+
+        const anchorParent = topBlock;
+        let refNode = anchorParent;
+        if (!isBlockEmpty(beforeEl)) {
+          refNode.after(beforeEl);
+          refNode = beforeEl;
+        }
+        insertedNodes.forEach((node) => {
+          refNode.after(node);
+          refNode = node;
+        });
+        if (!isBlockEmpty(afterEl)) {
+          refNode.after(afterEl);
+        }
+        anchorParent.remove();
+      } else {
+        range.deleteContents();
+        const parentBlock = getTopLevelBlock(range.startContainer);
+        if (parentBlock && isBlockEmpty(parentBlock)) {
+          let refNode = parentBlock;
+          insertedNodes.forEach((node) => {
+            refNode.after(node);
+            refNode = node;
+          });
+          parentBlock.remove();
+        } else if (parentBlock && editor.contains(parentBlock)) {
+          let refNode = parentBlock;
+          insertedNodes.forEach((node) => {
+            refNode.after(node);
+            refNode = node;
+          });
+        } else {
+          const frag = document.createDocumentFragment();
+          insertedNodes.forEach((n) => frag.appendChild(n));
+          range.insertNode(frag);
+        }
+      }
+    } else {
+      // Collapsed cursor on empty block or inserting a container/visual block
+      if (topBlock && isBlockEmpty(topBlock) && !enclosingContainer) {
+        let refNode = topBlock;
+        insertedNodes.forEach((node) => {
+          refNode.after(node);
+          refNode = node;
+        });
+        topBlock.remove();
+      } else if (enclosingContainer && editor.contains(enclosingContainer)) {
+        let outer = enclosingContainer;
+        while (outer.parentElement && outer.parentElement !== editor) {
+          const parentC = outer.parentElement.closest(CONTAINER_SELECTOR);
+          if (!parentC) break;
+          outer = parentC;
+        }
+        let refNode = outer;
+        insertedNodes.forEach((node) => {
+          refNode.after(node);
+          refNode = node;
+        });
+      } else if (topBlock && editor.contains(topBlock)) {
+        let refNode = topBlock;
+        insertedNodes.forEach((node) => {
+          refNode.after(node);
+          refNode = node;
+        });
+      } else {
+        const frag = document.createDocumentFragment();
+        insertedNodes.forEach((n) => frag.appendChild(n));
+        range.insertNode(frag);
+      }
+    }
+
+    if (focusTarget && editor.contains(focusTarget)) {
+      if (linesHtml.length > 0 && SIMPLE_CONVERT_TYPES.has(type)) {
+        selectNodeText(focusTarget);
+      } else {
+        placeCursorInside(focusTarget, linesHtml.length > 0);
+      }
+    } else if (insertedNodes.length > 0) {
+      const lastNode = insertedNodes[insertedNodes.length - 1];
+      const afterRange = document.createRange();
+      afterRange.setStartAfter(lastNode);
+      afterRange.collapse(true);
+      sel?.removeAllRanges();
+      sel?.addRange(afterRange);
+      saveSelection(editor);
+    }
+
+    syncHiddenContent();
+    updateMetricsAndPreview();
+    updateToolbarActiveStates();
+    updateSelectionToolbar();
+  };
+
   const BLOCK_SNIPPETS = {
-    heading: "<h2>Editorial Section Heading</h2><p>Continue your story here...</p>",
-    subheading: "<h3>Subheading Title</h3><p>Add supporting details here...</p>",
-    dropcap: '<p class="ed-dropcap">The atelier lights dimmed as the first silhouette stepped onto the runway, setting a quiet, architectural tone for the entire season.</p>',
-    quote: '<blockquote class="ed-quote">“True elegance is never loud; it lingers in proportion, texture, and restraint.”</blockquote><p><br></p>',
-    bulletlist: "<ul><li>Tailored wool overcoat in warm espresso</li><li>Structured leather tote with brushed brass hardware</li><li>Minimalist kitten-heel slingbacks</li></ul>",
-    orderedlist: "<ol><li>Start with a breathable silk or cotton base layer</li><li>Anchor the silhouette with structured outerwear</li><li>Finish with one sculptural metallic accent</li></ol>",
-    lead: '<p class="ed-lead">A concise editorial summary that frames the mood, palette, and key takeaways of this season’s edit.</p>',
     divider: '<hr class="ed-divider"><p><br></p>',
-    callout: '<div class="ed-callout"><div class="ed-callout-title">Designer Note</div><div class="ed-callout-body">Crafted from deadstock Italian cashmere with hand-finished seams—this piece anchors the entire capsule.</div></div><p><br></p>',
-    tip: '<div class="ed-tip"><strong>Styling Tip:</strong> Pair relaxed wide-leg trousers with a cropped boxy jacket to balance proportions effortlessly.</div><p><br></p>',
-    button: '<div class="ed-btn-wrap"><a href="/posts" class="ed-btn">Explore the Collection →</a></div><p><br></p>',
-    accordion: '<details class="ed-accordion" open><summary>Fabric &amp; Care Guide</summary><p>Dry clean only or steam gently on low heat. Store folded in breathable cotton garment bags.</p></details><p><br></p>',
-    gallery2:
-      '<div class="ed-grid-2"><div class="ed-grid-col"><h4>Look 01 — Day</h4><p>Crisp poplin shirting paired with tailored charcoal pleats.</p></div><div class="ed-grid-col"><h4>Look 02 — Evening</h4><p>Fluid bias-cut silk with sculptural gold earrings.</p></div></div><p><br></p>',
   };
 
   const EDITORIAL_TEMPLATES = {
@@ -148,7 +649,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const confirmImgBtn = document.getElementById("studioConfirmImgBtn");
 
   const openImageModal = () => {
-    saveSelection();
+    saveSelection(editor);
     if (inlineImgUrl) inlineImgUrl.value = "";
     if (inlineImgCaption) inlineImgCaption.value = "";
     if (imageModalEl && window.bootstrap) {
@@ -197,7 +698,25 @@ document.addEventListener("DOMContentLoaded", () => {
       if (imageModalEl && window.bootstrap) {
         window.bootstrap.Modal.getOrCreateInstance(imageModalEl).hide();
       }
-      insertHtmlAtCursor(figHtml);
+      restoreSelection(editor);
+      const sel = window.getSelection();
+      const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+      const topBlock = range ? getTopLevelBlock(range.commonAncestorContainer) : null;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = figHtml;
+      const nodes = [...tpl.content.childNodes];
+      if (topBlock && editor.contains(topBlock)) {
+        let ref = topBlock;
+        nodes.forEach((n) => {
+          ref.after(n);
+          ref = n;
+        });
+        if (isBlockEmpty(topBlock)) topBlock.remove();
+      } else {
+        nodes.forEach((n) => editor.appendChild(n));
+      }
+      syncHiddenContent();
+      updateMetricsAndPreview();
     });
   }
 
@@ -208,8 +727,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const confirmLinkBtn = document.getElementById("studioConfirmLinkBtn");
 
   const openLinkModal = () => {
-    saveSelection();
-    const selectedText = savedRange ? savedRange.toString().trim() : "";
+    saveSelection(activeEditable);
+    const activeRange = activeEditable === titleEditor ? savedTitleRange : savedEditorRange;
+    const selectedText = activeRange ? activeRange.toString().trim() : "";
     if (linkUrlInput) linkUrlInput.value = "";
     if (linkTextInput) linkTextInput.value = selectedText;
     if (linkModalEl && window.bootstrap) {
@@ -226,32 +746,146 @@ document.addEventListener("DOMContentLoaded", () => {
       if (linkModalEl && window.bootstrap) {
         window.bootstrap.Modal.getOrCreateInstance(linkModalEl).hide();
       }
-      insertHtmlAtCursor(`<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`);
+      insertHtmlAtCursor(`<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`, activeEditable);
     });
   }
 
-  // Rich Text Toolbar Commands
+  // Word-style Floating Selection Mini Toolbar
+  const selectionToolbar = document.getElementById("studioSelectionToolbar");
+  const canvasScroll = document.querySelector(".studio-canvas-scroll");
+
+  const hideSelectionToolbar = () => {
+    if (selectionToolbar) {
+      selectionToolbar.classList.add("d-none");
+      selectionToolbar.classList.remove("is-below");
+    }
+  };
+
+  function updateSelectionToolbar() {
+    if (!selectionToolbar) return;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !sel.toString().trim()) {
+      hideSelectionToolbar();
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const inBody = editor.contains(range.commonAncestorContainer);
+    const inTitle = Boolean(titleEditor && titleEditor.contains(range.commonAncestorContainer));
+    if (!inBody && !inTitle) {
+      hideSelectionToolbar();
+      return;
+    }
+
+    selectionToolbar.querySelectorAll("[data-selection-body-only='true']").forEach((btn) => {
+      btn.classList.toggle("d-none", inTitle);
+    });
+
+    const rect = range.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) {
+      hideSelectionToolbar();
+      return;
+    }
+
+    selectionToolbar.classList.remove("d-none");
+    const tbWidth = selectionToolbar.offsetWidth || 260;
+    const margin = 12;
+    const halfW = tbWidth / 2;
+    const rawCenterX = rect.left + rect.width / 2;
+    const clampedX = Math.max(margin + halfW, Math.min(window.innerWidth - margin - halfW, rawCenterX));
+
+    const placeBelow = rect.top < 110;
+    selectionToolbar.classList.toggle("is-below", placeBelow);
+    selectionToolbar.style.left = `${clampedX}px`;
+    selectionToolbar.style.top = placeBelow ? `${rect.bottom + 10}px` : `${rect.top - 10}px`;
+  }
+
+  canvasScroll?.addEventListener("scroll", hideSelectionToolbar, { passive: true });
+  window.addEventListener("resize", hideSelectionToolbar, { passive: true });
+
+  // Rich Text Toolbar Commands (works on both Title and Content editors)
+  const BODY_ONLY_CMDS = new Set(["insertUnorderedList", "insertOrderedList"]);
   document.querySelectorAll("[data-rte-cmd]").forEach((btn) => {
     btn.addEventListener("mousedown", (e) => e.preventDefault());
     btn.addEventListener("click", () => {
       const cmd = btn.dataset.rteCmd;
-      editor.focus();
+      const target = BODY_ONLY_CMDS.has(cmd) ? editor : activeEditable;
+      restoreSelection(target);
       document.execCommand(cmd, false, null);
+      saveSelection(target);
+      syncHiddenTitle();
       syncHiddenContent();
       updateMetricsAndPreview();
       updateToolbarActiveStates();
+      updateSelectionToolbar();
     });
   });
 
   const blockSelect = document.getElementById("rteBlockSelect");
   if (blockSelect) {
+    blockSelect.addEventListener("mousedown", () => saveSelection(editor));
     blockSelect.addEventListener("change", () => {
-      editor.focus();
-      document.execCommand("formatBlock", false, `<${blockSelect.value}>`);
-      syncHiddenContent();
-      updateMetricsAndPreview();
+      const map = {
+        P: "paragraph",
+        H2: "heading",
+        H3: "subheading",
+        H4: "subheading",
+        BLOCKQUOTE: "quote",
+      };
+      if (blockSelect.value === "H4") {
+        restoreSelection(editor);
+        document.execCommand("formatBlock", false, "<H4>");
+        syncHiddenContent();
+        updateMetricsAndPreview();
+        updateToolbarActiveStates();
+      } else {
+        insertBlockIntoCanvas(map[blockSelect.value] || "paragraph");
+      }
     });
   }
+
+  const toggleHighlightOnSelection = (target) => {
+    restoreSelection(target);
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    const anchorEl =
+      range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
+    const existingHighlight = anchorEl ? anchorEl.closest("span.ed-highlight") : null;
+
+    if (existingHighlight && target.contains(existingHighlight)) {
+      const parent = existingHighlight.parentNode;
+      const firstChild = existingHighlight.firstChild;
+      const lastChild = existingHighlight.lastChild;
+      while (existingHighlight.firstChild) {
+        parent.insertBefore(existingHighlight.firstChild, existingHighlight);
+      }
+      parent.removeChild(existingHighlight);
+      if (firstChild && lastChild) {
+        const newRange = document.createRange();
+        newRange.setStartBefore(firstChild);
+        newRange.setEndAfter(lastChild);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+      }
+    } else if (!range.collapsed) {
+      const span = document.createElement("span");
+      span.className = "ed-highlight";
+      span.appendChild(range.extractContents());
+      range.insertNode(span);
+      const newRange = document.createRange();
+      newRange.selectNodeContents(span);
+      sel.removeAllRanges();
+      sel.addRange(newRange);
+    }
+    saveSelection(target);
+    syncHiddenTitle();
+    syncHiddenContent();
+    updateMetricsAndPreview();
+    updateToolbarActiveStates();
+    updateSelectionToolbar();
+  };
 
   document.querySelectorAll("[data-rte-action]").forEach((btn) => {
     btn.addEventListener("mousedown", (e) => e.preventDefault());
@@ -259,21 +893,17 @@ document.addEventListener("DOMContentLoaded", () => {
       const action = btn.dataset.rteAction;
       if (action === "link") openLinkModal();
       else if (action === "image") openImageModal();
-      else if (action === "divider") insertHtmlAtCursor(BLOCK_SNIPPETS.divider);
+      else if (action === "divider") insertBlockIntoCanvas("divider");
       else if (action === "highlight") {
-        const sel = window.getSelection();
-        const text = sel ? sel.toString() : "";
-        if (text) {
-          insertHtmlAtCursor(`<span class="ed-highlight">${escapeHtml(text)}</span>`);
-        }
+        const target = activeEditable === titleEditor && titleEditor ? titleEditor : editor;
+        toggleHighlightOnSelection(target);
       }
     });
   });
 
-  const updateToolbarActiveStates = () => {
+  function updateToolbarActiveStates() {
     ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"].forEach((cmd) => {
-      const btn = document.querySelector(`[data-rte-cmd="${cmd}"]`);
-      if (btn) {
+      document.querySelectorAll(`[data-rte-cmd="${cmd}"]`).forEach((btn) => {
         try {
           const active = document.queryCommandState(cmd);
           btn.classList.toggle("is-active", active);
@@ -281,31 +911,58 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch {
           // Ignore unsupported state queries
         }
-      }
+      });
     });
-  };
+
+    const sel = window.getSelection();
+    const anchorNode = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).commonAncestorContainer : null;
+    const anchorEl = anchorNode && anchorNode.nodeType === Node.ELEMENT_NODE ? anchorNode : anchorNode?.parentElement;
+    const inHighlight = Boolean(anchorEl && anchorEl.closest("span.ed-highlight"));
+    document.querySelectorAll('[data-rte-action="highlight"]').forEach((btn) => {
+      btn.classList.toggle("is-active", inHighlight);
+      btn.setAttribute("aria-pressed", inHighlight ? "true" : "false");
+    });
+
+    if (blockSelect && anchorEl && editor.contains(anchorEl)) {
+      const blk = anchorEl.closest("h2, h3, h4, blockquote, p");
+      const tag = blk ? blk.tagName : "P";
+      blockSelect.value = ["H2", "H3", "H4", "BLOCKQUOTE"].includes(tag) ? tag : "P";
+    }
+  }
 
   document.addEventListener("selectionchange", () => {
-    if (document.activeElement === editor) {
-      saveSelection();
-      updateToolbarActiveStates();
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (
+        (titleEditor && titleEditor.contains(range.commonAncestorContainer)) ||
+        editor.contains(range.commonAncestorContainer)
+      ) {
+        saveSelection();
+        updateToolbarActiveStates();
+        updateSelectionToolbar();
+        return;
+      }
     }
+    hideSelectionToolbar();
   });
 
-  // Insert block helper
+  [editor, titleEditor].filter(Boolean).forEach((el) => {
+    el.addEventListener("mouseup", () => window.setTimeout(updateSelectionToolbar, 10));
+    el.addEventListener("keyup", () => window.setTimeout(updateSelectionToolbar, 10));
+  });
+
+  // Insert block helper (transforms selected text or inserts clean empty block)
   const triggerBlockInsert = (type) => {
     if (type === "image") {
       openImageModal();
       return;
     }
-    const snippet = BLOCK_SNIPPETS[type];
-    if (snippet) {
-      insertHtmlAtCursor(snippet);
-      announce(`Inserted ${type} block`);
-    }
+    insertBlockIntoCanvas(type);
+    announce(`Inserted ${type} block`);
   };
 
-  // Widget cards: click + drag & drop
+  // Widget cards: click + native drag & drop (savedEditorRange already preserved on selectionchange)
   document.querySelectorAll("[data-block-type]").forEach((card) => {
     card.addEventListener("click", () => triggerBlockInsert(card.dataset.blockType));
     card.addEventListener("dragstart", (e) => {
@@ -314,6 +971,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.querySelectorAll("[data-quick-block]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
     btn.addEventListener("click", () => triggerBlockInsert(btn.dataset.quickBlock));
   });
 
@@ -326,10 +984,27 @@ document.addEventListener("DOMContentLoaded", () => {
     editor.classList.remove("is-drag-over");
   });
 
+  const VALID_BLOCK_TYPES = new Set([
+    "heading",
+    "subheading",
+    "dropcap",
+    "quote",
+    "bulletlist",
+    "orderedlist",
+    "image",
+    "gallery2",
+    "divider",
+    "lead",
+    "callout",
+    "tip",
+    "button",
+    "accordion",
+  ]);
+
   editor.addEventListener("drop", (e) => {
     const blockType = e.dataTransfer?.getData("text/plain");
     editor.classList.remove("is-drag-over");
-    if (blockType && (blockType === "image" || BLOCK_SNIPPETS[blockType])) {
+    if (blockType && VALID_BLOCK_TYPES.has(blockType)) {
       e.preventDefault();
       editor.focus();
       triggerBlockInsert(blockType);
@@ -432,6 +1107,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      hideSelectionToolbar();
       const wasOpen = leftDrawer?.classList.contains("is-open") || rightDrawer?.classList.contains("is-open");
       leftDrawer?.classList.remove("is-open");
       rightDrawer?.classList.remove("is-open");
@@ -560,7 +1236,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const miniTags = document.getElementById("miniCardTags");
 
     if (miniCat && categorySelect) miniCat.textContent = categorySelect.value || "Category";
-    if (miniTitle && titleInput) miniTitle.textContent = titleInput.value.trim() || "Your Editorial Headline";
+    if (miniTitle) {
+      const plainTitle = plainTextFromTitle();
+      miniTitle.innerHTML = plainTitle && titleEditor ? titleEditor.innerHTML.trim() : "Your Editorial Headline";
+    }
     if (miniExcerpt) {
       miniExcerpt.textContent = plain ? (plain.length > 120 ? `${plain.slice(0, 117)}...` : plain) : "Your story excerpt will appear here as readers browse the feed.";
     }
@@ -589,9 +1268,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const previewModalEl = document.getElementById("studioPreviewModal");
   if (previewBtn && previewModalEl) {
     previewBtn.addEventListener("click", () => {
+      syncHiddenTitle();
       syncHiddenContent();
       document.getElementById("previewCategoryBadge").textContent = categorySelect?.value || "Fashion";
-      document.getElementById("previewTitle").textContent = titleInput?.value.trim() || "Untitled Story";
+      const previewTitleEl = document.getElementById("previewTitle");
+      if (previewTitleEl) {
+        const plainTitle = plainTextFromTitle();
+        previewTitleEl.innerHTML = plainTitle && titleEditor ? titleEditor.innerHTML.trim() : "Untitled Story";
+      }
       const subEl = document.getElementById("previewSubtitle");
       const subVal = subtitleInput?.value.trim() || "";
       subEl.textContent = subVal;
@@ -623,15 +1307,16 @@ document.addEventListener("DOMContentLoaded", () => {
   form.addEventListener(
     "submit",
     (e) => {
+      syncHiddenTitle();
       syncHiddenContent();
-      const titleOk = Boolean(titleInput?.value.trim());
+      const titleOk = Boolean(plainTextFromTitle());
       const catOk = Boolean(categorySelect?.value.trim());
       const bodyOk = plainTextFromEditor().length > 0;
 
       if (!titleOk || !catOk || !bodyOk) {
         e.preventDefault();
         e.stopPropagation();
-        titleInput?.setAttribute("aria-invalid", titleOk ? "false" : "true");
+        titleEditor?.setAttribute("aria-invalid", titleOk ? "false" : "true");
         categorySelect?.setAttribute("aria-invalid", catOk ? "false" : "true");
         editor.setAttribute("aria-invalid", bodyOk ? "false" : "true");
         if (validationText && validationAlert) {
@@ -642,11 +1327,11 @@ document.addEventListener("DOMContentLoaded", () => {
               : "Please write your post content before publishing.";
           validationAlert.classList.remove("d-none");
         }
-        if (!titleOk) titleInput?.focus();
+        if (!titleOk) titleEditor?.focus();
         else if (!catOk) categorySelect?.focus();
         else editor.focus();
       } else {
-        titleInput?.removeAttribute("aria-invalid");
+        titleEditor?.removeAttribute("aria-invalid");
         categorySelect?.removeAttribute("aria-invalid");
         editor.removeAttribute("aria-invalid");
       }

@@ -9,124 +9,214 @@
     <%
       const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
       const viewsOn = Boolean(user && user.profileViewsEnabled);
+      const displayName = typeof formatName === "function" ? formatName(user.username) : user.username;
     %>
 
-    <main class="flex-grow-1 py-5">
+    <main class="flex-grow-1 py-4 py-md-5">
       <div class="container editorial-max">
-        <div class="mx-auto bg-white rounded-4 p-4 p-md-5 shadow-sm" style="max-width: 560px;">
+        <div class="med-settings-wrap">
           <%- include('partials/message') %>
 
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 pb-3 editorial-divider-bottom">
-            <div>
-              <h1 class="editorial-serif h2 fw-bold text-dark mb-1">
-                <i class="bi bi-gear text-brand-rose me-2"></i><%= tr("settings.title", "Privacy Setting") %>
-              </h1>
-              <p class="small text-secondary mb-0">
-                <%= tr("settings.subtitle", "Control your profile view visibility just like TikTok.") %>
-              </p>
-            </div>
-            <a href="/profile/<%= user.id %>" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3">
-              <%= tr("posts.backToProfile", "Back to Profile") %>
-            </a>
-          </div>
+          <h1 class="visually-hidden"><%= tr("settings.title", "Settings") %></h1>
 
-          <form action="/settings" method="POST">
-            <div class="theme-subtle-box mb-4">
-              <div class="d-flex align-items-start justify-content-between gap-3">
-                <div>
-                  <label class="form-check-label fw-semibold text-dark d-block mb-1" for="profileViewsEnabled">
-                    <i class="bi bi-eye text-brand-rose me-1"></i>
+          <!-- Horizontal Underline Tab Bar -->
+          <nav class="med-tabs-bar" role="tablist" aria-label="Settings sections">
+            <button
+              type="button"
+              class="med-tab-btn is-active"
+              role="tab"
+              aria-selected="true"
+              data-settings-tab="account"
+            >
+              <%= tr("settings.accountTab", "Account") %>
+            </button>
+            <button
+              type="button"
+              class="med-tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-settings-tab="privacy"
+            >
+              <%= tr("settings.privacyTab", "Privacy") %>
+            </button>
+            <button
+              type="button"
+              class="med-tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-settings-tab="security"
+            >
+              <%= tr("settings.securityTab", "Security") %>
+            </button>
+          </nav>
+
+          <!-- Panel 1: Account -->
+          <section data-settings-panel="account" role="tabpanel" aria-label="Account settings">
+            <h2 class="med-section-title"><%= tr("settings.profileHeading", "Profile") %></h2>
+
+            <!-- Email address row + inline drawer -->
+            <button
+              type="button"
+              class="med-row med-row-interactive"
+              data-settings-drawer-toggle="changeEmailSection"
+              aria-expanded="false"
+              aria-controls="changeEmailSection"
+            >
+              <div class="med-row-left">
+                <div class="med-row-title"><%= tr("settings.emailTitle", "Email address") %></div>
+                <p class="med-row-sub">
+                  <%= tr("settings.emailSubtitle", "Edit the Gmail address used to sign in.") %>
+                </p>
+              </div>
+              <span class="med-row-right">
+                <span class="text-truncate"><%= user.email %></span>
+              </span>
+            </button>
+
+            <div id="changeEmailSection" class="med-inline-drawer" hidden>
+              <form action="/settings/email" method="POST" autocomplete="off" id="changeEmailForm">
+                <div class="row g-2 align-items-end">
+                  <div class="col-12 col-sm">
+                    <label for="newEmailInput" class="form-label small fw-semibold mb-1">
+                      <%= tr("settings.newEmail", "New Gmail") %>
+                    </label>
+                    <input
+                      type="email"
+                      id="newEmailInput"
+                      name="newEmail"
+                      class="form-control med-input"
+                      placeholder="name@gmail.com"
+                      autocomplete="off"
+                      required
+                    />
+                  </div>
+                  <div class="col-12 col-sm-auto">
+                    <button type="submit" class="btn btn-brand-rose med-pill-btn px-4 w-100">
+                      <%= tr("settings.updateEmailBtn", "Update Gmail") %>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+
+            <!-- Profile information -->
+            <a href="/profile/<%= user.id %>" class="med-row med-row-interactive">
+              <div class="med-row-left">
+                <div class="med-row-title"><%= tr("settings.profileInfoTitle", "Profile information") %></div>
+                <p class="med-row-sub">
+                  <%= tr("settings.profileInfoSub", "Edit your photo, name, bio, and intro details.") %>
+                </p>
+              </div>
+              <span class="med-row-right">
+                <span class="text-truncate"><%= displayName %></span>
+                <img
+                  src="<%= user.avatarUrl || '/images/avatar-3.jpg' %>"
+                  alt="<%= displayName %>"
+                  width="28"
+                  height="28"
+                  class="rounded-circle object-fit-cover flex-shrink-0"
+                  onerror="this.src='/images/avatar-3.jpg'"
+                />
+              </span>
+            </a>
+
+            <!-- Appearance row + inline drawer -->
+            <button
+              type="button"
+              class="med-row med-row-interactive"
+              data-settings-drawer-toggle="appearanceDrawer"
+              aria-expanded="false"
+              aria-controls="appearanceDrawer"
+            >
+              <div class="med-row-left">
+                <div class="med-row-title"><%= tr("settings.appearanceLabel", "Appearance") %></div>
+                <p class="med-row-sub">
+                  <%= tr("settings.appearanceSub", "Choose how the blog looks to you.") %>
+                </p>
+              </div>
+              <span class="med-row-right">
+                <span>Light / Dark</span>
+              </span>
+            </button>
+
+            <div id="appearanceDrawer" class="med-inline-drawer" hidden>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm rounded-pill px-3" data-theme-mode-btn="light">
+                  <i class="bi bi-sun-fill me-1" aria-hidden="true"></i>Light
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3" data-theme-mode-btn="dark">
+                  <i class="bi bi-moon-stars-fill me-1" aria-hidden="true"></i>Dark
+                </button>
+              </div>
+            </div>
+
+            <!-- Profile design external-style link -->
+            <a href="/profile/<%= user.id %>" class="med-row med-row-interactive">
+              <div class="med-row-left">
+                <div class="med-row-title"><%= tr("settings.profileDesignTitle", "Profile design") %></div>
+                <p class="med-row-sub">
+                  <%= tr("settings.profileDesignSub", "Edit the appearance of your profile.") %>
+                </p>
+              </div>
+              <span class="med-row-right">
+                <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+              </span>
+            </a>
+          </section>
+
+          <!-- Panel 2: Privacy -->
+          <section data-settings-panel="privacy" role="tabpanel" aria-label="Privacy settings" hidden>
+            <h2 class="med-section-title"><%= tr("settings.privacyTab", "Privacy") %></h2>
+
+            <form action="/settings#privacy" method="POST">
+              <div class="med-row">
+                <div class="med-row-left">
+                  <label class="med-row-title d-block" for="profileViewsEnabled">
                     <%= tr("settings.profileViewsLabel", "Profile view history") %>
                   </label>
-                  <p class="small text-secondary mb-2" style="line-height: 1.5;">
+                  <p class="med-row-sub mb-2">
                     <%= tr("settings.profileViewsDesc", "See who viewed your profile in the last moments, and let others see when you viewed theirs. Turn off so neither side sees profile views.") %>
                   </p>
                   <span class="badge rounded-pill badge-fashion-category fw-normal">
-                    <i class="bi <%= viewsOn ? 'bi-eye-fill' : 'bi-eye-slash-fill' %> me-1"></i>
+                    <i class="bi <%= viewsOn ? 'bi-eye-fill' : 'bi-eye-slash-fill' %> me-1" aria-hidden="true"></i>
                     <%= viewsOn
                       ? tr("settings.statusOn", "Currently ON — Mutual profile views are visible.")
                       : tr("settings.statusOff", "Currently OFF — Private browsing.") %>
                   </span>
                 </div>
-                <div class="form-check form-switch pt-1 flex-shrink-0">
-                  <input
-                    class="form-check-input"
-                    type="checkbox"
-                    role="switch"
-                    id="profileViewsEnabled"
-                    name="profileViewsEnabled"
-                    value="on"
-                    style="width: 2.8em; height: 1.45em; cursor: pointer;"
-                    <%= viewsOn ? "checked" : "" %>
-                  />
+                <div class="med-row-right">
+                  <div class="form-check form-switch m-0">
+                    <input
+                      class="form-check-input med-switch"
+                      type="checkbox"
+                      role="switch"
+                      id="profileViewsEnabled"
+                      name="profileViewsEnabled"
+                      value="on"
+                      <%= viewsOn ? "checked" : "" %>
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div class="d-flex align-items-center gap-2">
-              <button type="submit" class="btn btn-brand-rose rounded-pill px-4 py-2 fw-semibold">
-                <%= tr("settings.saveBtn", "Save Setting") %>
-              </button>
-              <a href="/profile/<%= user.id %>" class="btn btn-light rounded-pill px-4 py-2 text-secondary">
-                <%= tr("posts.backToProfile", "Back to Profile") %>
-              </a>
-            </div>
-          </form>
-
-          <!-- Change Gmail -->
-          <section class="mt-4 pt-4 editorial-divider-top" id="changeEmailSection">
-            <h2 class="editorial-serif h5 fw-bold text-dark mb-1">
-              <i class="bi bi-envelope text-brand-rose me-2"></i><%= tr("settings.emailTitle", "Change Gmail") %>
-            </h2>
-            <p class="small text-secondary mb-3">
-              <%= tr("settings.emailSubtitle", "Update the Gmail address used to sign in to your account.") %>
-            </p>
-            <form action="/settings/email" method="POST" autocomplete="off" id="changeEmailForm">
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">
-                  <%= tr("settings.currentEmail", "Current Gmail") %>
-                </label>
-                <input
-                  type="text"
-                  class="form-control rounded-3"
-                  value="<%= user.email %>"
-                  readonly
-                  disabled
-                />
+              <div class="pt-3">
+                <button type="submit" class="btn btn-brand-rose med-pill-btn px-4">
+                  <%= tr("settings.saveBtn", "Save Setting") %>
+                </button>
               </div>
-
-              <div class="mb-3">
-                <label for="newEmailInput" class="form-label small fw-semibold text-dark mb-1">
-                  <%= tr("settings.newEmail", "New Gmail") %>
-                </label>
-                <input
-                  type="email"
-                  id="newEmailInput"
-                  name="newEmail"
-                  class="form-control rounded-3"
-                  placeholder="name@gmail.com"
-                  autocomplete="off"
-                  required
-                />
-              </div>
-
-              <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-4 py-2 fw-semibold">
-                <i class="bi bi-check2 me-1"></i><%= tr("settings.updateEmailBtn", "Update Gmail") %>
-              </button>
             </form>
           </section>
 
-          <!-- Change Password -->
-          <section class="mt-4 pt-4 editorial-divider-top" id="changePasswordSection">
-            <h2 class="editorial-serif h5 fw-bold text-dark mb-1">
-              <i class="bi bi-shield-lock text-brand-rose me-2"></i><%= tr("settings.passwordTitle", "Change Password") %>
-            </h2>
-            <p class="small text-secondary mb-3">
+          <!-- Panel 3: Security -->
+          <section data-settings-panel="security" role="tabpanel" aria-label="Security settings" hidden>
+            <h2 class="med-section-title"><%= tr("settings.passwordTitle", "Change Password") %></h2>
+            <p class="med-row-sub mb-4">
               <%= tr("settings.passwordSubtitle", "Choose a new password with at least 6 characters.") %>
             </p>
-            <form action="/settings/password" method="POST" autocomplete="off" id="changePasswordForm">
+
+            <form action="/settings/password#security" method="POST" autocomplete="off" id="changePasswordForm">
               <div class="mb-3">
-                <label for="pwCurrentPasswordInput" class="form-label small fw-semibold text-dark mb-1">
+                <label for="pwCurrentPasswordInput" class="form-label small fw-semibold mb-1">
                   <%= tr("settings.currentPassword", "Current Password") %>
                 </label>
                 <div class="input-group">
@@ -134,7 +224,7 @@
                     type="text"
                     id="pwCurrentPasswordInput"
                     name="currentPassword"
-                    class="form-control rounded-start-3 fb-password-masked"
+                    class="form-control med-input rounded-end-0 fb-password-masked"
                     data-password-masked="true"
                     placeholder="••••••"
                     autocomplete="off"
@@ -142,18 +232,18 @@
                   />
                   <button
                     type="button"
-                    class="btn btn-light border rounded-end-3"
+                    class="btn border med-eye-btn rounded-end-3"
                     data-toggle-password
                     data-target="pwCurrentPasswordInput"
                     aria-label="Show password"
                   >
-                    <i class="bi bi-eye-slash"></i>
+                    <i class="bi bi-eye-slash" aria-hidden="true"></i>
                   </button>
                 </div>
               </div>
 
               <div class="mb-3">
-                <label for="pwNewPasswordInput" class="form-label small fw-semibold text-dark mb-1">
+                <label for="pwNewPasswordInput" class="form-label small fw-semibold mb-1">
                   <%= tr("settings.newPassword", "New Password") %>
                 </label>
                 <div class="input-group">
@@ -161,7 +251,7 @@
                     type="text"
                     id="pwNewPasswordInput"
                     name="newPassword"
-                    class="form-control rounded-start-3 fb-password-masked"
+                    class="form-control med-input rounded-end-0 fb-password-masked"
                     data-password-masked="true"
                     placeholder="••••••"
                     minlength="6"
@@ -170,18 +260,18 @@
                   />
                   <button
                     type="button"
-                    class="btn btn-light border rounded-end-3"
+                    class="btn border med-eye-btn rounded-end-3"
                     data-toggle-password
                     data-target="pwNewPasswordInput"
                     aria-label="Show password"
                   >
-                    <i class="bi bi-eye-slash"></i>
+                    <i class="bi bi-eye-slash" aria-hidden="true"></i>
                   </button>
                 </div>
               </div>
 
-              <div class="mb-3">
-                <label for="pwConfirmPasswordInput" class="form-label small fw-semibold text-dark mb-1">
+              <div class="mb-4">
+                <label for="pwConfirmPasswordInput" class="form-label small fw-semibold mb-1">
                   <%= tr("settings.confirmPassword", "Confirm New Password") %>
                 </label>
                 <div class="input-group">
@@ -189,7 +279,7 @@
                     type="text"
                     id="pwConfirmPasswordInput"
                     name="confirmPassword"
-                    class="form-control rounded-start-3 fb-password-masked"
+                    class="form-control med-input rounded-end-0 fb-password-masked"
                     data-password-masked="true"
                     placeholder="••••••"
                     minlength="6"
@@ -198,18 +288,18 @@
                   />
                   <button
                     type="button"
-                    class="btn btn-light border rounded-end-3"
+                    class="btn border med-eye-btn rounded-end-3"
                     data-toggle-password
                     data-target="pwConfirmPasswordInput"
                     aria-label="Show password"
                   >
-                    <i class="bi bi-eye-slash"></i>
+                    <i class="bi bi-eye-slash" aria-hidden="true"></i>
                   </button>
                 </div>
               </div>
 
-              <button type="submit" class="btn btn-brand-rose btn-sm rounded-pill px-4 py-2 fw-semibold">
-                <i class="bi bi-key me-1"></i><%= tr("settings.updatePasswordBtn", "Update Password") %>
+              <button type="submit" class="btn btn-brand-rose med-pill-btn px-4">
+                <%= tr("settings.updatePasswordBtn", "Update Password") %>
               </button>
             </form>
           </section>

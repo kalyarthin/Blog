@@ -220,9 +220,9 @@
           <% } else { %>
             <div class="d-flex flex-column gap-2">
               <% recentReportedPosts.forEach((post) => { %>
-                <a href="<%= basePath %>/reports" class="adm-subtle-box text-decoration-none d-flex align-items-center justify-content-between gap-2">
-                  <div class="min-w-0">
-                    <div class="small fw-semibold text-truncate" style="color: var(--adm-text);"><%= post.title %></div>
+                <a href="<%= basePath %>/reports" class="adm-subtle-box text-decoration-none d-flex align-items-start justify-content-between gap-2">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="small fw-semibold lh-sm mb-1" style="color: var(--adm-text);"><%= post.title %></div>
                     <div class="small" style="color: var(--adm-text-muted);">by <%= formatName(post.author.username) %></div>
                   </div>
                   <span class="adm-pill is-danger flex-shrink-0">
@@ -246,9 +246,9 @@
           <% } else { %>
             <div class="d-flex flex-column gap-2">
               <% topPosts.forEach((post) => { %>
-                <a href="<%= basePath %>/posts?q=<%= encodeURIComponent(post.title) %>" class="adm-subtle-box text-decoration-none d-flex align-items-center justify-content-between gap-2">
-                  <div class="min-w-0">
-                    <div class="small fw-semibold text-truncate" style="color: var(--adm-text);"><%= post.title %></div>
+                <a href="<%= basePath %>/posts?q=<%= encodeURIComponent(post.title) %>" class="adm-subtle-box text-decoration-none d-flex align-items-start justify-content-between gap-2">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="small fw-semibold lh-sm mb-1" style="color: var(--adm-text);"><%= post.title %></div>
                     <div class="small" style="color: var(--adm-text-muted);"><%= formatName(post.author.username) %> · <%= trCat(post.category) %></div>
                   </div>
                   <span class="adm-mono small fw-semibold flex-shrink-0" style="color: var(--adm-accent);">
@@ -270,7 +270,7 @@
           <div class="d-flex flex-column gap-2">
             <% recentUsers.forEach((member) => { %>
               <div class="adm-subtle-box d-flex align-items-center justify-content-between gap-2">
-                <div class="d-flex align-items-center gap-2 min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
                   <img
                     src="<%= member.avatarUrl || '/images/avatar-3.jpg' %>"
                     alt="<%= formatName(member.username) %>"
@@ -280,8 +280,8 @@
                     onerror="this.src='/images/avatar-3.jpg'"
                   />
                   <div class="min-w-0">
-                    <div class="small fw-semibold text-truncate"><%= formatName(member.username) %></div>
-                    <div class="adm-mono text-truncate" style="font-size: 0.72rem; color: var(--adm-text-muted);"><%= member.email %></div>
+                    <div class="small fw-semibold lh-sm"><%= formatName(member.username) %></div>
+                    <div class="adm-mono" style="font-size: 0.72rem; color: var(--adm-text-muted);"><%= member.email %></div>
                   </div>
                 </div>
                 <span class="adm-pill <%= member.role === 'ADMIN' ? 'is-accent' : 'is-neutral' %> flex-shrink-0">

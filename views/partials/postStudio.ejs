@@ -17,8 +17,8 @@
   const submitLabel = isEditMode ? tr("posts.saveChangesBtn", "Save Changes") : tr("posts.publishBtn", "Publish Post");
 %>
 
-<link rel="stylesheet" href="/css/post-editor.css?v=2" />
-<script src="/js/post-editor.js?v=2" defer></script>
+<link rel="stylesheet" href="/css/post-editor.css?v=3" />
+<script src="/js/post-editor.js?v=3" defer></script>
 
 <form
   action="<%= formAction %>"
@@ -316,6 +316,43 @@
         </button>
       </div>
 
+      <!-- Word-Style Floating Selection Mini Toolbar -->
+      <div
+        id="studioSelectionToolbar"
+        class="studio-selection-toolbar d-none"
+        role="toolbar"
+        aria-label="Quick formatting"
+      >
+        <button type="button" class="studio-rte-btn" data-rte-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold">
+          <i class="bi bi-type-bold"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic">
+          <i class="bi bi-type-italic"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline">
+          <i class="bi bi-type-underline"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough">
+          <i class="bi bi-type-strikethrough"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-action="highlight" title="Highlight text" aria-label="Highlight text">
+          <i class="bi bi-highlighter"></i>
+        </button>
+        <span class="studio-rte-divider" aria-hidden="true"></span>
+        <button type="button" class="studio-rte-btn" data-rte-action="link" title="Insert Link" aria-label="Insert Link">
+          <i class="bi bi-link-45deg"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-quick-block="heading" data-selection-body-only="true" title="Heading" aria-label="Heading">
+          <i class="bi bi-type-h2"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-quick-block="quote" data-selection-body-only="true" title="Pull Quote" aria-label="Pull Quote">
+          <i class="bi bi-quote"></i>
+        </button>
+        <button type="button" class="studio-rte-btn" data-rte-cmd="removeFormat" title="Clear Formatting" aria-label="Clear Formatting">
+          <i class="bi bi-eraser"></i>
+        </button>
+      </div>
+
       <!-- Device Frame -->
       <div class="studio-canvas-scroll">
       <div class="studio-device-frame" id="studioDeviceFrame">
@@ -360,17 +397,18 @@
           <input type="file" id="postImageFile" accept="image/*" class="d-none" data-post-image-file />
         </div>
 
-        <!-- Inline Editorial Title -->
+        <!-- Inline Editorial Title (Rich Text Editable) -->
         <label for="title" class="visually-hidden"><%= tr("posts.titleLabel", "Post Title") %></label>
-        <input
-          type="text"
-          id="title"
-          name="title"
-          value="<%= fd.title || '' %>"
+        <div
+          id="titleEditor"
           class="studio-title-input"
-          placeholder="<%= tr('posts.titlePlaceholder', 'Your Editorial Headline...') %>"
-          required
-        />
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="false"
+          aria-label="<%= tr('posts.titleLabel', 'Post Title') %>"
+          data-placeholder="<%= tr('posts.titlePlaceholder', 'Your Editorial Headline...') %>"
+        ></div>
+        <textarea id="title" name="title" class="d-none"><%= fd.title || '' %></textarea>
 
         <!-- Inline Subtitle -->
         <label for="subtitle" class="visually-hidden"><%= tr("posts.subtitleLabel", "Post Subtitle") %></label>

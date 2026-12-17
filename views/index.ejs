@@ -79,7 +79,7 @@
                     <a href="/posts/<%= post.id %>" class="d-block">
                       <img
                         src="<%= post.coverImage || '/images/featured-luxury.jpg' %>"
-                        alt="<%= post.title %>"
+                        alt="<%= typeof stripHtml === 'function' ? stripHtml(post.title) : post.title %>"
                         referrerpolicy="no-referrer"
                         class="featured-card-img w-100 object-fit-cover rounded-top-4"
                         onerror="this.src='/images/featured-luxury.jpg'"
@@ -100,7 +100,7 @@
                         </div>
                         <h3 class="editorial-serif h5 fw-bold mb-2">
                           <a href="/posts/<%= post.id %>" class="text-dark text-decoration-none">
-                            <%= post.title %>
+                            <%- typeof renderTitleHtml === 'function' ? renderTitleHtml(post.title) : post.title %>
                           </a>
                         </h3>
                         <p class="small text-secondary mb-3 post-card-excerpt">
@@ -236,7 +236,7 @@
                         <a href="/posts/<%= post.id %>" class="d-block mb-3">
                           <img
                             src="<%= post.imageUrl %>"
-                            alt="<%= post.title %>"
+                            alt="<%= typeof stripHtml === 'function' ? stripHtml(post.title) : post.title %>"
                             referrerpolicy="no-referrer"
                             class="img-fluid rounded-3 w-100 post-card-cover"
                             onerror="this.parentElement.classList.add('d-none')"
@@ -246,7 +246,7 @@
 
                       <h3 class="editorial-serif h5 fw-bold mb-1">
                         <a href="/posts/<%= post.id %>" class="text-dark text-decoration-none">
-                          <%= post.title %>
+                          <%- typeof renderTitleHtml === 'function' ? renderTitleHtml(post.title) : post.title %>
                         </a>
                       </h3>
 

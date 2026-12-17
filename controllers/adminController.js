@@ -138,7 +138,6 @@ export async function showOverview(_req, res) {
 
 export async function showUsers(req, res) {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-  const role = ADMIN_ROLES.includes(req.query.role) ? req.query.role : "";
   const sort = ["newest", "oldest", "most_posts", "title_asc", "title_desc"].includes(req.query.sort)
     ? req.query.sort
     : "newest";
@@ -147,7 +146,7 @@ export async function showUsers(req, res) {
 
   try {
     const [{ users, pagination }, openReportsCount] = await Promise.all([
-      findAdminUsers({ q, role, sort, page, pageSize: limit }),
+      findAdminUsers({ q, sort, page, pageSize: limit }),
       getOpenReportsCount(),
     ]);
 
@@ -158,7 +157,7 @@ export async function showUsers(req, res) {
       users,
       pagination,
       pageSizeOptions: ADMIN_PAGE_SIZE_OPTIONS,
-      adminFilters: { q, role, sort, limit: String(limit) },
+      adminFilters: { q, sort, limit: String(limit) },
     });
   } catch (error) {
     console.error("Admin users error:", error);

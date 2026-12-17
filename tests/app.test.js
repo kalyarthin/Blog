@@ -303,3 +303,77 @@ test("Post Studio create, XSS sanitization, rich render, edit hydration, and del
   });
   assert.equal(delRes.status, 302);
 });
+
+test("Self-follow is hidden and blocked while other users can still follow", async () => {
+  // 1. Login as sulin@gmail.com
+  const loginPageRes = await fetch(`${BASE}/auth/login`);
+  const loginPageHtml = await loginPageRes.text();
+  let cookie = mergeCookies("", loginPageRes.headers.getSetCookie?.() || loginPageRes.headers.get("set-cookie"));
+  let csrf = extractCsrfToken(loginPageHtml);
+
+  const loginRes = await fetch(`${BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ _csrf: csrf, email: "sulin@gmail.com", password: "123456" }),
+    redirect: "manual",
+  });
+  assert.equal(loginRes.status, 302);
+  cookie = mergeCookies(cookie, loginRes.headers.getSetCookie?.() || loginRes.headers.get("set-cookie"));
+
+  // Find own profile ID from navbar link
+  const homeHtml = await (await fetch(`${BASE}/`, { headers: { Cookie: cookie } })).text();
+  const selfProfileMatch = homeHtml.match(/href="\/profile\/(\d+)"/);
+  assert.ok(selfProfileMatch, "Own profile link should exist in navbar");
+  const selfId = selfProfileMatch[1];
+
+  // 2. Own profile must NOT render Follow button, and POST /profile/:id/follow must return 400
+  const ownProfileHtml = await (await fetch(`${BASE}/profile/${selfId}`, { headers: { Cookie: cookie } })).text();
+  assert.ok(!ownProfileHtml.includes('id="followToggleBtn"'), "Follow button must not appear on own profile");
+  csrf = extractCsrfToken(ownProfileHtml);
+
+  const selfFollowRes = await fetch(`${BASE}/profile/${selfId}/follow`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ _csrf: csrf }),
+    redirect: "manual",
+  });
+  assert.equal(selfFollowRes.status, 302, "Self-follow POST redirects back with error flash");
+  const afterSelfFollowHtml = await (await fetch(`${BASE}/profile/${selfId}`, { headers: { Cookie: cookie } })).text();
+  assert.ok(afterSelfFollowHtml.includes("You cannot follow yourself."), "Self-follow error flash is shown");
+
+  // 3. Another user (kalyarmin) visiting sulin's profile MUST see the Follow button and be able to follow
+  const loginPage2 = await fetch(`${BASE}/auth/login`);
+  const loginHtml2 = await loginPage2.text();
+  let cookie2 = mergeCookies("", loginPage2.headers.getSetCookie?.() || loginPage2.headers.get("set-cookie"));
+  const csrf2 = extractCsrfToken(loginHtml2);
+
+  const loginRes2 = await fetch(`${BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie2 },
+    body: new URLSearchParams({ _csrf: csrf2, email: "kalyarmin@gmail.com", password: "123456" }),
+    redirect: "manual",
+  });
+  assert.equal(loginRes2.status, 302);
+  cookie2 = mergeCookies(cookie2, loginRes2.headers.getSetCookie?.() || loginRes2.headers.get("set-cookie"));
+
+  const otherViewHtml = await (await fetch(`${BASE}/profile/${selfId}`, { headers: { Cookie: cookie2 } })).text();
+  assert.ok(otherViewHtml.includes('id="followToggleBtn"'), "Follow button must appear when another user views profile");
+  const csrfOther = extractCsrfToken(otherViewHtml);
+
+  const followOtherRes = await fetch(`${BASE}/profile/${selfId}/follow`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie2 },
+    body: new URLSearchParams({ _csrf: csrfOther }),
+    redirect: "manual",
+  });
+  assert.equal(followOtherRes.status, 302, "Other user follow POST should succeed");
+
+  // Toggle back to clean up the test follow request
+  const cleanupRes = await fetch(`${BASE}/profile/${selfId}/follow`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie2 },
+    body: new URLSearchParams({ _csrf: csrfOther }),
+    redirect: "manual",
+  });
+  assert.equal(cleanupRes.status, 302);
+});

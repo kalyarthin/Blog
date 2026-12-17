@@ -32,6 +32,8 @@ model User {
   detailPrivacy         Json?
   profileViewsEnabled   Boolean       @default(true)
   role                  Role          @default(USER)
+  isSeeded              Boolean       @default(false)
+  lastLoginAt           DateTime?
   createdAt             DateTime      @default(now())
   posts                 Post[]
   profileViewsReceived  ProfileView[]  @relation("ProfileViewsReceived")
@@ -46,6 +48,8 @@ model User {
   comments              Comment[]         @relation("CommentAuthor")
   commentReactions      CommentReaction[]
   oauthAccounts         OAuthAccount[]
+
+  @@index([role, isSeeded, lastLoginAt])
 }
 
 model OAuthAccount {

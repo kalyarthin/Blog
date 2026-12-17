@@ -191,7 +191,7 @@ test("Non-admin USER is rejected at private admin login with 403", async () => {
   assert.ok(attemptHtml.includes("administrator privileges required"));
 });
 
-test("Admin can access all private dashboard tabs and guardrails block self-demotion/self-deletion", async () => {
+test("Admin can access all private dashboard tabs and ADMIN accounts are excluded from dashboard lists", async () => {
   const admin = await loginAdminConsole("admin@gmail.com", "123456");
 
   for (const suffix of ["", "/users", "/posts", "/comments", "/reports"]) {
@@ -202,39 +202,22 @@ test("Admin can access all private dashboard tabs and guardrails block self-demo
     assert.ok(html.includes('content="noindex, nofollow, noarchive"'), "Private noindex meta tag present");
   }
 
-  const usersRes = await fetch(`${ADMIN_BASE}/users?q=admin%40gmail.com`, {
+  const overviewRes = await fetch(ADMIN_BASE, { headers: { Cookie: admin.cookie } });
+  const overviewHtml = await overviewRes.text();
+  assert.ok(overviewHtml.includes("admin(s)"), "Overview KPI footer shows admin count");
+
+  const adminUsersRes = await fetch(`${ADMIN_BASE}/users?q=admin%40gmail.com`, {
     headers: { Cookie: admin.cookie },
   });
-  const usersHtml = await usersRes.text();
-  const selfMatch = usersHtml.match(new RegExp(`action="${ADMIN_BASE_PATH}/users/(\\d+)/role"`));
-  assert.ok(selfMatch, "Admin user row rendered");
-  const adminId = selfMatch[1];
+  const adminUsersHtml = await adminUsersRes.text();
+  assert.ok(adminUsersHtml.includes("No members match the selected filters."), "Users list excludes ADMIN accounts");
+  assert.ok(!adminUsersHtml.includes("<table class=\"adm-table\">"), "Users table is not rendered for ADMIN query");
 
-  const demoteSelfRes = await fetch(`${ADMIN_BASE}/users/${adminId}/role`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: admin.cookie,
-    },
-    body: new URLSearchParams({ _csrf: admin.csrf, role: "USER", returnTo: `${ADMIN_BASE_PATH}/users` }),
-    redirect: "manual",
+  const regularUsersRes = await fetch(`${ADMIN_BASE}/users?q=sulin%40gmail.com`, {
+    headers: { Cookie: admin.cookie },
   });
-  assert.equal(demoteSelfRes.status, 302);
-  const afterDemoteHtml = await (await fetch(`${ADMIN_BASE}/users`, { headers: { Cookie: admin.cookie } })).text();
-  assert.ok(afterDemoteHtml.includes("You cannot demote your own admin account."));
-
-  const deleteSelfRes = await fetch(`${ADMIN_BASE}/users/${adminId}/delete`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: admin.cookie,
-    },
-    body: new URLSearchParams({ _csrf: admin.csrf, returnTo: `${ADMIN_BASE_PATH}/users` }),
-    redirect: "manual",
-  });
-  assert.equal(deleteSelfRes.status, 302);
-  const afterDeleteHtml = await (await fetch(`${ADMIN_BASE}/users`, { headers: { Cookie: admin.cookie } })).text();
-  assert.ok(afterDeleteHtml.includes("You cannot delete your own active admin account."));
+  const regularUsersHtml = await regularUsersRes.text();
+  assert.ok(regularUsersHtml.includes("sulin@gmail.com"), "Users list still includes regular USER accounts");
 });
 
 test("Admin end-to-end moderation: report triage, post visibility, comment delete, role toggle, user delete", async () => {
@@ -242,7 +225,16 @@ test("Admin end-to-end moderation: report triage, post visibility, comment delet
   const testEmail = `admintest${uniqueSuffix}@gmail.com`;
   const testName = `Admin Test ${uniqueSuffix}`;
 
-  // 1. Register a disposable user on public site
+  const admin = await loginAdminConsole("admin@gmail.com", "123456");
+  const extractTotalMembers = (html) => {
+    const m = html.match(/Total Members<\/span>[\s\S]*?<div class="adm-kpi-value">(\d+)<\/div>/);
+    return m ? Number(m[1]) : null;
+  };
+  const beforeRegOverview = await (await fetch(ADMIN_BASE, { headers: { Cookie: admin.cookie } })).text();
+  const initialTotalMembers = extractTotalMembers(beforeRegOverview);
+  assert.ok(Number.isInteger(initialTotalMembers), "Overview renders Total Members count");
+
+  // 1. Register a disposable user on public site (not yet logged in)
   const regPage = await fetch(`${BASE}/auth/register`);
   const regHtml = await regPage.text();
   const regCookie = mergeCookies(
@@ -268,8 +260,31 @@ test("Admin end-to-end moderation: report triage, post visibility, comment delet
   });
   assert.equal(regRes.status, 302);
 
-  // 2. Disposable user creates a post on public site
+  // Registered-only user (never logged in) must NOT appear in admin dashboard or count
+  const unloggedUsersHtml = await (
+    await fetch(`${ADMIN_BASE}/users?q=${encodeURIComponent(testEmail)}`, {
+      headers: { Cookie: admin.cookie },
+    })
+  ).text();
+  assert.ok(
+    unloggedUsersHtml.includes("No members match the selected filters."),
+    "Unlogged registered user is excluded from admin users list",
+  );
+  const afterRegOverview = await (await fetch(ADMIN_BASE, { headers: { Cookie: admin.cookie } })).text();
+  assert.equal(
+    extractTotalMembers(afterRegOverview),
+    initialTotalMembers,
+    "Total Members count excludes registered user who has not logged in",
+  );
+
+  // 2. Disposable user logs in and creates a post on public site
   const testUser = await loginPublicAs(testEmail, "password123");
+  const afterLoginOverview = await (await fetch(ADMIN_BASE, { headers: { Cookie: admin.cookie } })).text();
+  assert.equal(
+    extractTotalMembers(afterLoginOverview),
+    initialTotalMembers + 1,
+    "Total Members count increments by 1 once the user logs in",
+  );
   const postTitle = `Moderation Test Post ${uniqueSuffix}`;
   const createPostRes = await fetch(`${BASE}/posts`, {
     method: "POST",
@@ -289,7 +304,6 @@ test("Admin end-to-end moderation: report triage, post visibility, comment delet
   assert.equal(createPostRes.status, 302);
 
   // Find the newly created post ID on private admin console
-  const admin = await loginAdminConsole("admin@gmail.com", "123456");
   const adminPostsRes = await fetch(`${ADMIN_BASE}/posts?q=${encodeURIComponent(postTitle)}`, {
     headers: { Cookie: admin.cookie },
   });

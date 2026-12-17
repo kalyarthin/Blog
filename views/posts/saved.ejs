@@ -88,7 +88,7 @@
                   <div class="flex-grow-1 min-w-0">
                     <h2 class="editorial-serif h4 fw-bold mb-1">
                       <a href="/posts/<%= post.id %>" class="text-dark text-decoration-none">
-                        <%= post.title %>
+                        <%- typeof renderTitleHtml === 'function' ? renderTitleHtml(post.title) : post.title %>
                       </a>
                     </h2>
 
@@ -119,7 +119,7 @@
                     <a href="/posts/<%= post.id %>" class="flex-shrink-0">
                       <img
                         src="<%= post.imageUrl %>"
-                        alt="<%= post.title %>"
+                        alt="<%= typeof stripHtml === 'function' ? stripHtml(post.title) : post.title %>"
                         referrerpolicy="no-referrer"
                         class="rounded-3 object-fit-cover object-top-center"
                         style="width: 150px; height: 120px;"

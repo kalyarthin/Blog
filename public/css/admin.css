@@ -415,6 +415,8 @@ body.adm-body {
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius-lg);
   box-shadow: var(--adm-shadow-sm);
+  min-width: 0;
+  overflow: hidden;
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
@@ -873,4 +875,9 @@ body.adm-body {
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius-md);
   padding: 0.9rem 1rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

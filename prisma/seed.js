@@ -225,6 +225,7 @@ async function main() {
           email: targetEmail,
           password: hashedPassword,
           avatarUrl: writer.avatarUrl,
+          isSeeded: true,
         },
       });
     } else {
@@ -234,6 +235,7 @@ async function main() {
           username: writer.username,
           password: hashedPassword,
           avatarUrl: writer.avatarUrl,
+          isSeeded: true,
         },
         create: {
           username: writer.username,
@@ -241,6 +243,7 @@ async function main() {
           password: hashedPassword,
           avatarUrl: writer.avatarUrl,
           role: "USER",
+          isSeeded: true,
         },
       });
     }
