@@ -231,30 +231,32 @@
                     }
                   %>
                   <div class="d-flex flex-wrap align-items-center gap-2">
-                    <% if (typeof userId !== "undefined" && userId) { %>
-                      <form
-                        action="/profile/<%= user.id %>/follow"
-                        method="POST"
-                        class="m-0"
-                        data-confirm-action
-                        data-confirm-message="<%= headerFollowAsk %>"
-                      >
-                        <button
-                          type="submit"
-                          id="followToggleBtn"
-                          class="btn btn-sm rounded-pill px-3 py-2 fw-semibold <%= followBtnClass %>"
+                    <% if (!canEdit) { %>
+                      <% if (typeof userId !== "undefined" && userId) { %>
+                        <form
+                          action="/profile/<%= user.id %>/follow"
+                          method="POST"
+                          class="m-0"
+                          data-confirm-action
+                          data-confirm-message="<%= headerFollowAsk %>"
                         >
-                          <i class="bi <%= followIcon %> me-1"></i><%= followLabel %>
+                          <button
+                            type="submit"
+                            id="followToggleBtn"
+                            class="btn btn-sm rounded-pill px-3 py-2 fw-semibold <%= followBtnClass %>"
+                          >
+                            <i class="bi <%= followIcon %> me-1"></i><%= followLabel %>
+                          </button>
+                        </form>
+                      <% } else { %>
+                        <button
+                          type="button"
+                          class="btn btn-sm rounded-pill px-3 py-2 fw-semibold btn-brand-rose"
+                          data-require-login
+                        >
+                          <i class="bi bi-person-plus me-1"></i><%= tr("profile.follow", "Follow") %>
                         </button>
-                      </form>
-                    <% } else { %>
-                      <button
-                        type="button"
-                        class="btn btn-sm rounded-pill px-3 py-2 fw-semibold btn-brand-rose"
-                        data-require-login
-                      >
-                        <i class="bi bi-person-plus me-1"></i><%= tr("profile.follow", "Follow") %>
-                      </button>
+                      <% } %>
                     <% } %>
 
                     <% if (canEdit) { %>
@@ -839,7 +841,7 @@
                       <a href="/posts/<%= post.id %>" class="d-block mb-3">
                         <img
                           src="<%= post.imageUrl %>"
-                          alt="<%= post.title %>"
+                          alt="<%= typeof stripHtml === 'function' ? stripHtml(post.title) : post.title %>"
                           referrerpolicy="no-referrer"
                           class="img-fluid rounded-3 w-100 post-full-img"
                           onerror="this.parentElement.classList.add('d-none')"
@@ -849,7 +851,7 @@
 
                     <h2 class="editorial-serif h4 fw-bold mb-1">
                       <a href="/posts/<%= post.id %>" class="text-dark text-decoration-none">
-                        <%= post.title %>
+                        <%- typeof renderTitleHtml === 'function' ? renderTitleHtml(post.title) : post.title %>
                       </a>
                     </h2>
 

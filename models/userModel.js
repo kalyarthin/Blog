@@ -426,8 +426,8 @@ export async function getFollowSummary(profileId, viewerId = null) {
 }
 
 export async function toggleFollowUser(followerId, followingId) {
-  if (!followerId || !followingId) {
-    return { status: null };
+  if (!followerId || !followingId || Number(followerId) === Number(followingId)) {
+    return { ok: false, reason: "SELF_FOLLOW", status: null };
   }
 
   try {
@@ -440,7 +440,7 @@ export async function toggleFollowUser(followerId, followingId) {
 
       if (existing) {
         await tx.follow.delete({ where: { id: existing.id } });
-        if (existing.status === "PENDING" && followerId !== followingId) {
+        if (existing.status === "PENDING") {
           await tx.notification.deleteMany({
             where: {
               recipientId: followingId,
@@ -449,14 +449,7 @@ export async function toggleFollowUser(followerId, followingId) {
             },
           });
         }
-        return { status: null, selfFollow: followerId === followingId };
-      }
-
-      if (followerId === followingId) {
-        await tx.follow.create({
-          data: { followerId, followingId, status: "ACCEPTED" },
-        });
-        return { status: "ACCEPTED", selfFollow: true };
+        return { ok: true, status: null };
       }
 
       await tx.follow.create({
@@ -712,5 +705,18 @@ export async function deleteProfileViewEntry(profileId, viewerId) {
   if (!profileId || !viewerId) return { count: 0 };
   return prisma.profileView.deleteMany({
     where: { profileId, viewerId },
+  });
+}
+
+/**
+ * Records the timestamp of a user's successful sign-in.
+ */
+export async function recordUserLogin(userId) {
+  const numericId = Number(userId);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+
+  await prisma.user.update({
+    where: { id: numericId },
+    data: { lastLoginAt: new Date() },
   });
 }

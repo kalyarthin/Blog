@@ -1341,4 +1341,42 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+
+  // Medium-style Settings tabs and inline drawers
+  const settingsTabs = document.querySelectorAll("[data-settings-tab]");
+  const settingsPanels = document.querySelectorAll("[data-settings-panel]");
+  if (settingsTabs.length > 0 && settingsPanels.length > 0) {
+    const activateSettingsTab = (tabName) => {
+      settingsTabs.forEach((btn) => {
+        const isActive = btn.dataset.settingsTab === tabName;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+      settingsPanels.forEach((panel) => {
+        panel.hidden = panel.dataset.settingsPanel !== tabName;
+      });
+    };
+
+    settingsTabs.forEach((btn) => {
+      btn.addEventListener("click", () => activateSettingsTab(btn.dataset.settingsTab));
+    });
+
+    const initialTab = window.location.hash === "#privacy"
+      ? "privacy"
+      : window.location.hash === "#security"
+        ? "security"
+        : "account";
+    activateSettingsTab(initialTab);
+  }
+
+  document.querySelectorAll("[data-settings-drawer-toggle]").forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      const targetId = trigger.dataset.settingsDrawerToggle;
+      const drawer = targetId ? document.getElementById(targetId) : null;
+      if (!drawer) return;
+      const nextHidden = !drawer.hidden;
+      drawer.hidden = nextHidden;
+      trigger.setAttribute("aria-expanded", String(!nextHidden));
+    });
+  });
 });

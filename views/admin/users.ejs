@@ -12,7 +12,6 @@
       const nextTitleSort = filters.sort === "title_asc" ? "title_desc" : "title_asc";
       const titleSortParams = new URLSearchParams({
         ...(filters.q ? { q: filters.q } : {}),
-        ...(filters.role ? { role: filters.role } : {}),
         ...(filters.limit ? { limit: filters.limit } : {}),
         sort: nextTitleSort,
       });
@@ -22,7 +21,7 @@
     <!-- Filter Toolbar -->
     <form action="<%= basePath %>/users" method="GET" class="adm-card adm-filter-bar">
       <div class="row g-2 align-items-center">
-        <div class="col-md-4">
+        <div class="col-md-6">
           <label for="adminUserSearch" class="visually-hidden">Search members</label>
           <input
             type="text"
@@ -32,14 +31,6 @@
             class="adm-input"
             placeholder="Search by name or email..."
           />
-        </div>
-        <div class="col-6 col-md-2">
-          <label for="adminUserRole" class="visually-hidden">Filter by role</label>
-          <select id="adminUserRole" name="role" class="adm-select">
-            <option value="">All Roles</option>
-            <option value="ADMIN" <%= filters.role === 'ADMIN' ? 'selected' : '' %>>ADMIN</option>
-            <option value="USER" <%= filters.role === 'USER' ? 'selected' : '' %>>USER</option>
-          </select>
         </div>
         <div class="col-6 col-md-2">
           <label for="adminUserSort" class="visually-hidden">Sort members</label>

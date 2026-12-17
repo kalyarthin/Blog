@@ -440,8 +440,19 @@ export async function updateAccountPassword(req, res) {
 export async function toggleFollow(req, res) {
   const targetId = Number(req.params.id);
   const viewerId = req.session.userId;
+  const rawRedirect = typeof req.body.redirectTo === "string" ? req.body.redirectTo : "";
+  const safeRedirect =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : `/profile/${Number.isNaN(targetId) ? viewerId : targetId}`;
+
   if (Number.isNaN(targetId)) {
     return res.redirect(`/profile/${viewerId}`);
+  }
+
+  if (targetId === Number(viewerId)) {
+    req.session.authError = "You cannot follow yourself.";
+    return res.status(400).redirect(safeRedirect);
   }
 
   try {
@@ -451,23 +462,16 @@ export async function toggleFollow(req, res) {
     }
 
     const result = await toggleFollowUser(viewerId, targetId);
-    const targetName = formatTitleCase(targetUser.username);
-    if (result.selfFollow) {
-      req.session.status =
-        result.status === "ACCEPTED"
-          ? `Successful! You are now following ${targetName}.`
-          : `Successful! Unfollowed ${targetName}.`;
-    } else {
-      req.session.status =
-        result.status === "PENDING"
-          ? `Successful! Follow request sent to ${targetName}.`
-          : `Successful! Updated follow status for ${targetName}.`;
+    if (result.reason === "SELF_FOLLOW") {
+      req.session.authError = "You cannot follow yourself.";
+      return res.status(400).redirect(safeRedirect);
     }
-    const rawRedirect = typeof req.body.redirectTo === "string" ? req.body.redirectTo : "";
-    const safeRedirect =
-      rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
-        ? rawRedirect
-        : `/profile/${targetId}`;
+
+    const targetName = formatTitleCase(targetUser.username);
+    req.session.status =
+      result.status === "PENDING"
+        ? `Successful! Follow request sent to ${targetName}.`
+        : `Successful! Updated follow status for ${targetName}.`;
     return res.redirect(safeRedirect);
   } catch (error) {
     console.error("Error toggling follow:", error);

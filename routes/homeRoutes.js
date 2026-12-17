@@ -29,7 +29,7 @@ router.post("/settings", requireAuth, updateSettings);
 router.post("/settings/email", requireAuth, updateAccountEmail);
 router.post("/settings/password", requireAuth, updateAccountPassword);
 router.get("/lang", (req, res) => {
-  const nextLang = req.query.set === "my" ? "my" : "en";
+  const nextLang = "en";
   req.session.lang = nextLang;
   res.cookie("blog_lang", nextLang, {
     maxAge: 365 * 24 * 60 * 60 * 1000,

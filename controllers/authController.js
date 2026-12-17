@@ -16,6 +16,7 @@ import {
   findOrCreateOAuthUser,
   findUserByEmail,
   formatTitleCase,
+  recordUserLogin,
 } from "../models/userModel.js";
 
 const GMAIL_REGEX = /^[^\s@]+@gmail\.com$/i;
@@ -104,7 +105,13 @@ function setSessionUser(req, user) {
   req.session.role = user.role;
 }
 
-function completeUserSignIn(req, res, user, statusMessage) {
+async function completeUserSignIn(req, res, user, statusMessage) {
+  try {
+    await recordUserLogin(user.id);
+  } catch (err) {
+    console.error("Failed to record user login timestamp:", err);
+  }
+
   const preservedLang = req.session.lang;
   return req.session.regenerate((regenErr) => {
     if (regenErr) {

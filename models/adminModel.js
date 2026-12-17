@@ -3,6 +3,10 @@ import { FASHION_CATEGORIES, POST_VISIBILITY_OPTIONS } from "./postModel.js";
 
 export const ADMIN_ROLES = ["USER", "ADMIN"];
 export const ADMIN_PAGE_SIZE_OPTIONS = [5, 10, 20, 50];
+const ADMIN_VISIBLE_MEMBER_WHERE = {
+  role: "USER",
+  OR: [{ isSeeded: true }, { lastLoginAt: { not: null } }],
+};
 
 function normalizePage(rawPage) {
   const num = Number(rawPage);
@@ -96,9 +100,9 @@ export async function getAdminOverviewStats({ days = 14 } = {}) {
     recentUsers,
     recentReportedPosts,
   ] = await Promise.all([
-    prisma.user.count(),
+    prisma.user.count({ where: ADMIN_VISIBLE_MEMBER_WHERE }),
     prisma.user.count({ where: { role: "ADMIN" } }),
-    prisma.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
+    prisma.user.count({ where: { ...ADMIN_VISIBLE_MEMBER_WHERE, createdAt: { gte: sevenDaysAgo } } }),
     prisma.post.count(),
     prisma.post.count({ where: { visibility: "PUBLIC" } }),
     prisma.post.count({ where: { visibility: "ONLY_ME" } }),
@@ -130,6 +134,7 @@ export async function getAdminOverviewStats({ days = 14 } = {}) {
       orderBy: [{ likes: { _count: "desc" } }, { comments: { _count: "desc" } }, { createdAt: "desc" }],
     }),
     prisma.user.findMany({
+      where: ADMIN_VISIBLE_MEMBER_WHERE,
       take: 5,
       orderBy: { createdAt: "desc" },
       select: {
@@ -233,19 +238,17 @@ export async function getAdminOverviewStats({ days = 14 } = {}) {
 }
 
 /**
- * Lists users with search, role filtering, sorting, and pagination.
+ * Lists non-admin members with search, sorting, and pagination.
  */
 export async function findAdminUsers({
   q = "",
-  role = "",
   sort = "newest",
   page = 1,
   pageSize = 10,
 } = {}) {
   const cleanQuery = typeof q === "string" ? q.trim() : "";
-  const cleanRole = ADMIN_ROLES.includes(role) ? role : "";
   const safePageSize = normalizeAdminPageSize(pageSize, 10);
-  const andClauses = [];
+  const andClauses = [ADMIN_VISIBLE_MEMBER_WHERE];
 
   if (cleanQuery) {
     andClauses.push({
@@ -255,11 +258,8 @@ export async function findAdminUsers({
       ],
     });
   }
-  if (cleanRole) {
-    andClauses.push({ role: cleanRole });
-  }
 
-  const where = andClauses.length > 0 ? { AND: andClauses } : undefined;
+  const where = { AND: andClauses };
   let orderBy = [{ createdAt: "desc" }, { id: "desc" }];
   if (sort === "oldest") {
     orderBy = [{ createdAt: "asc" }, { id: "asc" }];

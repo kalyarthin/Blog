@@ -58,20 +58,22 @@
       <span><%= tr("post.share", "Share") %></span>
     </button>
   <% } else { %>
-    <!-- 1. Follow Button (active on all posts including own profile, asks Sure? -> Successful!) -->
-    <form
-      action="/profile/<%= authorId %>/follow"
-      method="POST"
-      class="m-0 d-inline"
-      data-confirm-action
-      data-confirm-message="<%= followConfirmMsg %>"
-    >
-      <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
-      <button type="submit" class="post-action-btn <%= followActiveClass %>">
-        <i class="bi <%= followIcon %>" aria-hidden="true"></i>
-        <span><%= followText %></span>
-      </button>
-    </form>
+    <!-- 1. Follow Button (hidden on own posts; other users can follow) -->
+    <% if (Number(authorId) !== Number(userId)) { %>
+      <form
+        action="/profile/<%= authorId %>/follow"
+        method="POST"
+        class="m-0 d-inline"
+        data-confirm-action
+        data-confirm-message="<%= followConfirmMsg %>"
+      >
+        <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
+        <button type="submit" class="post-action-btn <%= followActiveClass %>">
+          <i class="bi <%= followIcon %>" aria-hidden="true"></i>
+          <span><%= followText %></span>
+        </button>
+      </form>
+    <% } %>
 
     <!-- 2. Love Button -->
     <form action="/posts/<%= post.id %>/like" method="POST" class="m-0 d-inline" data-like-post-form>
@@ -116,7 +118,7 @@
       type="button"
       class="post-action-btn"
       data-share-post="/posts/<%= post.id %>"
-      data-share-title="<%= post.title %>"
+      data-share-title="<%= typeof stripHtml === 'function' ? stripHtml(post.title) : post.title %>"
       data-share-image="<%= post.imageUrl || '' %>"
       data-share-excerpt="<%= shareExcerpt %>"
       data-share-author="<%= shareAuthorName %>"
@@ -216,7 +218,7 @@
               method="POST"
               class="m-0"
               data-confirm-delete
-              data-confirm-message="Are you sure you want to delete '<%= post.title %>'?"
+              data-confirm-message="Are you sure you want to delete '<%= typeof stripHtml === 'function' ? stripHtml(post.title) : post.title %>'?"
             >
               <input type="hidden" name="redirectTo" value="<%= backUrl %>" />
               <button type="submit" class="dropdown-item rounded-3 py-1 px-2 d-flex align-items-center gap-2 text-danger post-menu-item">
