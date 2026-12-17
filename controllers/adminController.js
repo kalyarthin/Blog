@@ -102,7 +102,12 @@ export async function loginAdmin(req, res) {
       req.session.avatarUrl = user.avatarUrl || null;
       req.session.role = user.role;
       req.session.status = `Signed in to private console as ${formatTitleCase(user.username)}.`;
-      return res.redirect(ADMIN_BASE_PATH);
+      return req.session.save((saveErr) => {
+        if (saveErr) {
+          console.error("Admin session save error:", saveErr);
+        }
+        return res.redirect(ADMIN_BASE_PATH);
+      });
     });
   } catch (error) {
     console.error("Admin login error:", error);
@@ -314,11 +319,11 @@ export async function removePost(req, res) {
     const result = await deletePostAsAdmin(postId);
     if (!result.ok) {
       req.session.authError = "Post not found.";
-      return res.status(404).redirect(redirectUrl);
+      return req.session.save(() => res.redirect(redirectUrl));
     }
 
     req.session.status = `Deleted post "${result.deletedPost.title}".`;
-    return res.redirect(redirectUrl);
+    return req.session.save(() => res.redirect(redirectUrl));
   } catch (error) {
     console.error("Admin delete post error:", error);
     req.session.authError = "Unable to delete post right now.";

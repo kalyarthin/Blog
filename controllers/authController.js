@@ -120,7 +120,12 @@ async function completeUserSignIn(req, res, user, statusMessage) {
     if (preservedLang) req.session.lang = preservedLang;
     setSessionUser(req, user);
     req.session.status = statusMessage || `Signed in as ${formatTitleCase(user.username)}.`;
-    return res.redirect("/");
+    return req.session.save((saveErr) => {
+      if (saveErr) {
+        console.error("Session save error after sign-in:", saveErr);
+      }
+      return res.redirect("/");
+    });
   });
 }
 
