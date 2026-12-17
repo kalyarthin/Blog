@@ -62,7 +62,7 @@ export async function loginAdmin(req, res) {
 
   try {
     const user = await findUserByEmail(email);
-    if (!user) {
+    if (!user || !user.password) {
       return res.status(401).render("admin/login", {
         title: "Private Admin Sign In",
         error: "Invalid administrator credentials.",

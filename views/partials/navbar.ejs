@@ -17,12 +17,8 @@
     typeof avatarUrl !== "undefined" && avatarUrl
       ? avatarUrl
       : "/images/avatar-3.jpg";
-  const activeLang = typeof lang !== "undefined" && lang === "my" ? "my" : "en";
   const tr = typeof t === "function" ? t : (_k, fb) => fb || _k;
   const trCat = typeof tCat === "function" ? tCat : (c) => c;
-  const redirectTarget = encodeURIComponent(
-    typeof currentUrl !== "undefined" && currentUrl ? currentUrl : activePath,
-  );
 %>
 <script>
   (function () {
@@ -130,7 +126,7 @@
         <i class="bi bi-list fs-4"></i>
       </button>
 
-      <!-- Right: Fashion Categories, Language, Theme, Notification Bell, User Account Dropdown -->
+      <!-- Right: Fashion Categories, Theme, Notification Bell, User Account Dropdown -->
       <div class="collapse navbar-collapse flex-grow-0" id="mainNavigation">
         <!-- Mobile Search -->
         <form action="/posts" method="GET" class="d-sm-none my-3" role="search">
@@ -192,56 +188,6 @@
                   </a>
                 </li>
               <% }) %>
-            </ul>
-          </li>
-
-          <!-- Language Switcher (English / Myanmar with country flags) -->
-          <li class="nav-item dropdown">
-            <button
-              type="button"
-              id="langSwitcherBtn"
-              class="btn btn-light rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2 fw-medium dropdown-toggle text-dark"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
-              aria-label="<%= tr('nav.language', 'Language') %>"
-              title="<%= tr('nav.language', 'Language') %>"
-            >
-              <%- include('./flagIcon', { code: activeLang }) %>
-              <span class="small fw-semibold"><%= activeLang === "my" ? tr("lang.shortMy", "မြန်မာ") : tr("lang.shortEn", "EN") %></span>
-            </button>
-            <ul
-              id="langSwitcherMenu"
-              class="dropdown-menu dropdown-menu-end border-0 shadow rounded-4 p-2 mt-2"
-              style="min-width: 175px;"
-            >
-              <li>
-                <a
-                  href="/lang?set=en&redirect=<%= redirectTarget %>"
-                  class="dropdown-item rounded-3 small py-2 d-flex align-items-center justify-content-between <%= activeLang === 'en' ? 'fw-semibold text-brand-rose' : '' %>"
-                >
-                  <span class="d-inline-flex align-items-center gap-2">
-                    <%- include('./flagIcon', { code: 'en' }) %>
-                    <span><%= tr("lang.en", "English") %></span>
-                  </span>
-                  <% if (activeLang === "en") { %>
-                    <i class="bi bi-check2"></i>
-                  <% } %>
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/lang?set=my&redirect=<%= redirectTarget %>"
-                  class="dropdown-item rounded-3 small py-2 d-flex align-items-center justify-content-between <%= activeLang === 'my' ? 'fw-semibold text-brand-rose' : '' %>"
-                >
-                  <span class="d-inline-flex align-items-center gap-2">
-                    <%- include('./flagIcon', { code: 'my' }) %>
-                    <span><%= tr("lang.my", "မြန်မာ") %></span>
-                  </span>
-                  <% if (activeLang === "my") { %>
-                    <i class="bi bi-check2"></i>
-                  <% } %>
-                </a>
-              </li>
             </ul>
           </li>
 

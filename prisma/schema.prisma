@@ -17,7 +17,7 @@ model User {
   username        String
   phone           String?
   email           String   @unique
-  password        String
+  password        String?
   avatarUrl       String?
   coverUrl        String?
   bio             String?
@@ -45,6 +45,20 @@ model User {
   postReports           PostReport[]
   comments              Comment[]         @relation("CommentAuthor")
   commentReactions      CommentReaction[]
+  oauthAccounts         OAuthAccount[]
+}
+
+model OAuthAccount {
+  id                Int      @id @default(autoincrement())
+  provider          String
+  providerAccountId String
+  email             String?
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            Int
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model ProfileView {
