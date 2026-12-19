@@ -800,43 +800,74 @@
   font-size: 0.78rem;
 }
 
-/* Social Apps Share Modal Grid & Client Success Toast */
+/* Share Modal Grid (Facebook, X, Threads, LinkedIn) & Client Success Toast */
 .share-app-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem 0.5rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (max-width: 400px) {
+  .share-app-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .share-app-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
-  text-decoration: none;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 82px;
+  padding: 0.65rem 0.35rem;
+  border-radius: 14px;
+  border: 1px solid var(--editorial-divider);
+  background-color: var(--bg-surface-subtle);
   color: var(--editorial-ink);
+  text-decoration: none;
   font-size: 0.75rem;
-  font-weight: 500;
-  padding: 0.4rem 0.25rem;
-  border-radius: 12px;
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  font-weight: 600;
+  text-align: center;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 
-.share-app-item:hover {
+.share-app-item:hover,
+.share-app-item:focus-visible {
   background-color: var(--brand-soft);
+  border-color: var(--brand-rose);
   color: var(--brand-accent-text);
   transform: translateY(-2px);
+  outline: none;
+}
+
+.share-app-item:focus-visible {
+  box-shadow: 0 0 0 3px var(--brand-soft-strong);
 }
 
 .share-app-icon {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  background-color: var(--brand-soft);
+  color: var(--brand-accent-text);
+  border: 1px solid var(--editorial-divider);
+  font-size: 1.15rem;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.share-app-item:hover .share-app-icon,
+.share-app-item:focus-visible .share-app-icon {
+  background-color: var(--brand-rose);
+  border-color: var(--brand-rose);
   color: #ffffff;
-  font-size: 1.2rem;
-  box-shadow: 0 4px 10px var(--editorial-shadow);
+}
+
+.share-app-name {
+  line-height: 1.2;
 }
 
 .login-required-icon {
