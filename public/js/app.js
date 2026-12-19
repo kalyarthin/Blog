@@ -753,7 +753,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showLoginRequired();
   });
 
-  // Share Modal: post preview -> pick app -> confirm "Share to <App>" -> really shares
+  // Share Modal: post preview + auto-populated postText -> 4 direct share links (Facebook, X, Threads, LinkedIn)
   const shareModalEl = document.getElementById("sharePostModal");
   const shareI18n = document.getElementById("shareI18n")?.dataset || {};
   const shareTitleEl = document.getElementById("shareModalPostTitle");
@@ -764,26 +764,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const sharePreviewAuthor = document.getElementById("sharePreviewAuthor");
   const sharePreviewAvatar = document.getElementById("sharePreviewAvatar");
   const sharePreviewDomain = document.getElementById("sharePreviewDomain");
-  const shareStepApps = document.getElementById("shareStepApps");
-  const shareStepConfirm = document.getElementById("shareStepConfirm");
-  const shareBackBtn = document.getElementById("shareBackBtn");
-  const shareHeading = document.getElementById("shareModalHeading");
-  const shareSubheading = document.getElementById("shareModalSubheading");
   const shareMessageInput = document.getElementById("shareMessageInput");
-  const shareAppHint = document.getElementById("shareAppHint");
-  const shareConfirmBtn = document.getElementById("shareConfirmBtn");
-  const shareConfirmIcon = document.getElementById("shareConfirmIcon");
-  const shareConfirmText = document.getElementById("shareConfirmText");
-  const shareDownloadImgBtn = document.getElementById("shareDownloadImgBtn");
+  const sharePlatformLinks = document.querySelectorAll("[data-share-platform]");
 
-  const shareState = { url: "", title: "", image: "", app: null, appName: "" };
-  const NATIVE_ONLY_APPS = {
-    instagram: "https://www.instagram.com/direct/inbox/",
-    tiktok: "https://www.tiktok.com/messages",
-    youtube: "https://www.youtube.com/",
-    more: "",
-  };
-  const isMobileDevice = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  const shareState = { url: "", title: "", text: "", image: "" };
 
   const copySharePayload = async (textToCopy) => {
     try {
@@ -811,31 +795,57 @@ document.addEventListener("DOMContentLoaded", () => {
     return ok;
   };
 
-  const showShareStep = (step) => {
-    const isConfirm = step === "confirm";
-    if (shareStepApps) shareStepApps.classList.toggle("d-none", isConfirm);
-    if (shareStepConfirm) shareStepConfirm.classList.toggle("d-none", !isConfirm);
-    if (shareBackBtn) shareBackBtn.classList.toggle("d-none", !isConfirm);
-    if (!isConfirm) {
-      if (shareHeading) shareHeading.textContent = shareHeading.dataset.defaultHeading || "Share this Post";
-      if (shareSubheading) shareSubheading.textContent = shareSubheading.dataset.defaultSub || "";
-    }
-  };
-
   const toAbsoluteUrl = (value) => {
     if (!value) return "";
     if (/^(https?:|data:|blob:)/i.test(value)) return value;
     return `${window.location.origin}${value.startsWith("/") ? "" : "/"}${value}`;
   };
 
+  const buildDefaultPostText = (title, excerpt) => {
+    const cleanTitle = (title || "").trim();
+    const cleanExcerpt = (excerpt || "").trim();
+    if (cleanTitle && cleanExcerpt && cleanExcerpt !== cleanTitle) {
+      return `${cleanTitle}\n\n${cleanExcerpt}`;
+    }
+    return cleanTitle || cleanExcerpt;
+  };
+
+  const buildShareUrls = (postUrl, postText) => {
+    const encodedUrl = encodeURIComponent(postUrl);
+    const encodedText = encodeURIComponent(postText);
+    return {
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedText}`,
+      x: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+      threads: `https://www.threads.net/intent/post?text=${encodedText}`,
+      linkedin: `https://www.linkedin.com/feed/?shareActive=true&text=${encodedText}`,
+    };
+  };
+
+  const syncShareLinks = () => {
+    const postUrl = shareState.url;
+    const postText = (shareMessageInput?.value ?? shareState.text).trim() || shareState.title;
+    const urls = buildShareUrls(postUrl, postText);
+
+    sharePlatformLinks.forEach((link) => {
+      const platform = link.dataset.sharePlatform;
+      if (urls[platform]) {
+        link.href = urls[platform];
+      }
+    });
+  };
+
   const fillSharePreview = (btn) => {
     const relUrl = btn.dataset.sharePost || "/";
+    const title = (btn.dataset.shareTitle || document.title).trim();
+    const excerpt = (btn.dataset.shareExcerpt || "").trim();
+
     shareState.url = `${window.location.origin}${relUrl}`;
-    shareState.title = btn.dataset.shareTitle || document.title;
+    shareState.title = title;
+    shareState.text = buildDefaultPostText(title, excerpt);
     shareState.image = toAbsoluteUrl(btn.dataset.shareImage || "");
 
     if (shareTitleEl) shareTitleEl.textContent = shareState.title;
-    if (sharePreviewExcerpt) sharePreviewExcerpt.textContent = btn.dataset.shareExcerpt || "";
+    if (sharePreviewExcerpt) sharePreviewExcerpt.textContent = excerpt;
     if (sharePreviewAuthor) sharePreviewAuthor.textContent = btn.dataset.shareAuthor || "";
     if (sharePreviewAvatar) sharePreviewAvatar.src = btn.dataset.shareAvatar || "/images/avatar-3.jpg";
     if (sharePreviewDomain) sharePreviewDomain.textContent = window.location.host;
@@ -850,13 +860,13 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     if (shareUrlInput) shareUrlInput.value = shareState.url;
-    if (shareMessageInput) shareMessageInput.value = shareState.title;
+    if (shareMessageInput) shareMessageInput.value = shareState.text;
+    syncShareLinks();
   };
 
   document.querySelectorAll("[data-share-post]").forEach((btn) => {
     btn.addEventListener("click", () => {
       fillSharePreview(btn);
-      showShareStep("apps");
       if (shareModalEl && window.bootstrap) {
         window.bootstrap.Modal.getOrCreateInstance(shareModalEl).show();
       } else {
@@ -866,74 +876,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  const selectShareApp = (appBtn) => {
-    shareState.app = appBtn.dataset.shareApp;
-    shareState.appName = appBtn.dataset.shareAppName || shareState.app;
-    const shareTo = shareI18n.shareTo || "Share to";
-
-    if (shareHeading) shareHeading.textContent = `${shareTo} ${shareState.appName}`;
-    if (shareSubheading) shareSubheading.textContent = shareI18n.confirmSub || "";
-    if (shareConfirmBtn) shareConfirmBtn.style.background = appBtn.dataset.shareAppBg || "var(--brand-rose)";
-    if (shareConfirmIcon) shareConfirmIcon.className = `bi ${appBtn.dataset.shareAppIcon || "bi-share"}`;
-    if (shareConfirmText) shareConfirmText.textContent = `${shareTo} ${shareState.appName}`;
-
-    const isNativeOnly = Object.prototype.hasOwnProperty.call(NATIVE_ONLY_APPS, shareState.app);
-    if (shareAppHint) {
-      if (isNativeOnly && shareState.app !== "more") {
-        shareAppHint.textContent = `${shareState.appName} ${shareI18n.hintNative || ""}`;
-        shareAppHint.classList.remove("d-none");
-      } else {
-        shareAppHint.classList.add("d-none");
-      }
-    }
-    if (shareDownloadImgBtn) {
-      const showDownload = isNativeOnly && Boolean(shareState.image) && !shareState.image.startsWith("blob:");
-      shareDownloadImgBtn.classList.toggle("d-none", !showDownload);
-      if (showDownload) shareDownloadImgBtn.href = shareState.image;
-    }
-    showShareStep("confirm");
-  };
-
-  document.querySelectorAll("[data-share-app]").forEach((appBtn) => {
-    appBtn.addEventListener("click", (event) => {
-      event.preventDefault();
-      selectShareApp(appBtn);
-    });
-  });
-
-  if (shareBackBtn) {
-    shareBackBtn.addEventListener("click", () => showShareStep("apps"));
+  if (shareMessageInput) {
+    shareMessageInput.addEventListener("input", syncShareLinks);
   }
-
-  const openShareWindow = (url) => {
-    const popup = window.open(url, "_blank", "width=680,height=680,noopener");
-    if (!popup) window.location.href = url;
-  };
-
-  const tryNativeShare = async (message) => {
-    if (!navigator.share) return false;
-    const payload = { title: shareState.title, text: message, url: shareState.url };
-    try {
-      // Attach the post image as a file when possible (Instagram / TikTok accept images)
-      if (shareState.image && navigator.canShare && !shareState.image.startsWith("blob:")) {
-        const response = await fetch(shareState.image, { mode: "cors" });
-        if (response.ok) {
-          const blob = await response.blob();
-          const ext = (blob.type.split("/")[1] || "jpg").split("+")[0];
-          const file = new File([blob], `post.${ext}`, { type: blob.type || "image/jpeg" });
-          if (navigator.canShare({ files: [file] })) payload.files = [file];
-        }
-      }
-    } catch {
-      // image could not be attached (CORS) - share link + text only
-    }
-    try {
-      await navigator.share(payload);
-      return true;
-    } catch (error) {
-      return error && error.name === "AbortError" ? "aborted" : false;
-    }
-  };
 
   const closeShareModal = () => {
     if (shareModalEl && window.bootstrap) {
@@ -941,66 +886,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  if (shareConfirmBtn) {
-    shareConfirmBtn.addEventListener("click", async () => {
-      const app = shareState.app;
-      const message = (shareMessageInput?.value || shareState.title).trim();
-      const u = encodeURIComponent(shareState.url);
-      const m = encodeURIComponent(message);
-      const withLink = encodeURIComponent(`${message}\n${shareState.url}`);
-      const openedMsg = shareI18n.openedOk || "Successful! Share window opened.";
-
-      const intentUrls = {
-        facebook: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
-        x: `https://twitter.com/intent/tweet?text=${m}&url=${u}`,
-        telegram: `https://t.me/share/url?url=${u}&text=${m}`,
-        whatsapp: `https://api.whatsapp.com/send?text=${withLink}`,
-        linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`,
-        email: `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(shareState.title)}&body=${withLink}`,
-      };
-
-      if (intentUrls[app]) {
-        openShareWindow(intentUrls[app]);
-        showClientSuccess(openedMsg);
-        closeShareModal();
-        return;
-      }
-
-      if (app === "viber") {
-        window.location.href = `viber://forward?text=${withLink}`;
-        showClientSuccess(openedMsg);
-        closeShareModal();
-        return;
-      }
-
-      if (app === "messenger") {
-        if (isMobileDevice()) {
-          window.location.href = `fb-messenger://share/?link=${u}`;
-        } else {
-          await copySharePayload(`${message}\n${shareState.url}`);
-          openShareWindow("https://www.messenger.com/");
-          showClientSuccess(shareI18n.hintCopied || "Link copied!");
-        }
-        closeShareModal();
-        return;
-      }
-
-      // Instagram / TikTok / YouTube / More: native share sheet (phones) or copy + open app (computers)
-      if (navigator.share) {
-        const result = await tryNativeShare(message);
-        if (result === true) {
-          showClientSuccess(shareI18n.sharedOk || "Successful! Shared.");
-          closeShareModal();
-          return;
-        }
-        if (result === "aborted") return;
-      }
-      await copySharePayload(`${message}\n${shareState.url}`);
-      const appHome = NATIVE_ONLY_APPS[app];
-      if (appHome) openShareWindow(appHome);
-      showClientSuccess(shareI18n.hintCopied || "Link copied!");
+  sharePlatformLinks.forEach((link) => {
+    link.addEventListener("click", () => {
+      syncShareLinks();
+      showClientSuccess(shareI18n.openedOk || "Successful! Share window opened.");
+      closeShareModal();
     });
-  }
+  });
 
   if (shareCopyBtn) {
     shareCopyBtn.addEventListener("click", async () => {

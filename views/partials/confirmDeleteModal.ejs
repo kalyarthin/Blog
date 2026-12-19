@@ -52,35 +52,24 @@
   </div>
 </div>
 
-<!-- Share Modal: shows a preview of the post, then shares it to the selected app -->
+<!-- Share Modal: shows a preview of the post and 4 text-sharing platforms -->
 <%
   const shareApps = [
-    { key: "facebook", name: "Facebook", icon: "bi-facebook", bg: "#1877F2" },
-    { key: "messenger", name: "Messenger", icon: "bi-messenger", bg: "linear-gradient(45deg, #0099FF, #A033FF, #FF5280)" },
-    { key: "instagram", name: "Instagram", icon: "bi-instagram", bg: "linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)" },
-    { key: "tiktok", name: "TikTok", icon: "bi-tiktok", bg: "#111111" },
-    { key: "youtube", name: "YouTube", icon: "bi-youtube", bg: "#FF0000" },
-    { key: "telegram", name: "Telegram", icon: "bi-telegram", bg: "#26A5E4" },
-    { key: "whatsapp", name: "WhatsApp", icon: "bi-whatsapp", bg: "#25D366" },
-    { key: "viber", name: "Viber", icon: "bi-telephone-fill", bg: "#7360F2" },
-    { key: "x", name: "X", icon: "bi-twitter-x", bg: "#14171A" },
-    { key: "linkedin", name: "LinkedIn", icon: "bi-linkedin", bg: "#0A66C2" },
-    { key: "email", name: "Gmail", icon: "bi-envelope-fill", bg: "#EA4335" },
-    { key: "more", name: tr("share.moreApps", "More"), icon: "bi-three-dots", bg: "#6c757d" },
+    { key: "facebook", name: "Facebook", icon: "bi-facebook" },
+    { key: "x", name: "X (Twitter)", icon: "bi-twitter-x" },
+    { key: "threads", name: "Threads", icon: "bi-threads" },
+    { key: "linkedin", name: "LinkedIn", icon: "bi-linkedin" },
   ];
 %>
 <div class="modal fade" id="sharePostModal" tabindex="-1" aria-labelledby="sharePostModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 460px;">
     <div class="modal-content border-0 rounded-4 shadow">
       <div class="modal-header border-0 pb-1">
-        <button type="button" class="btn btn-sm border-0 p-1 me-1 text-secondary d-none" id="shareBackBtn" aria-label="Back">
-          <i class="bi bi-arrow-left fs-5"></i>
-        </button>
         <div class="min-w-0">
           <h2 class="modal-title editorial-serif h5 fw-bold text-dark mb-0" id="sharePostModalLabel">
-            <i class="bi bi-share text-brand-rose me-1"></i><span id="shareModalHeading" data-default-heading="<%= tr('share.title', 'Share this Post') %>"><%= tr("share.title", "Share this Post") %></span>
+            <i class="bi bi-share text-brand-rose me-1" aria-hidden="true"></i><span id="shareModalHeading"><%= tr("share.title", "Share this Post") %></span>
           </h2>
-          <p class="small text-secondary mb-0" style="font-size: 0.76rem;" id="shareModalSubheading" data-default-sub="<%= tr('share.subtitle', 'Choose an app to share or copy the direct link') %>">
+          <p class="small text-secondary mb-0" style="font-size: 0.76rem;" id="shareModalSubheading">
             <%= tr("share.subtitle", "Choose an app to share or copy the direct link") %>
           </p>
         </div>
@@ -101,48 +90,44 @@
           </div>
         </div>
 
-        <!-- Step 1: choose app -->
-        <div id="shareStepApps">
-          <div class="share-app-grid mb-3">
-            <% shareApps.forEach((app) => { %>
-              <button type="button" class="share-app-item border-0 bg-transparent" data-share-app="<%= app.key %>" data-share-app-name="<%= app.name %>" data-share-app-icon="<%= app.icon %>" data-share-app-bg="<%= app.bg %>">
-                <span class="share-app-icon" style="background: <%= app.bg %>;">
-                  <i class="bi <%= app.icon %>"></i>
-                </span>
-                <span><%= app.name %></span>
-              </button>
-            <% }) %>
-          </div>
-
-          <div class="input-group input-group-sm">
-            <input type="text" id="shareModalUrlInput" class="form-control rounded-start-pill" readonly aria-label="Share link" />
-            <button
-              type="button"
-              id="shareModalCopyBtn"
-              class="btn btn-brand-rose rounded-end-pill px-3 fw-semibold"
-              data-success-msg="<%= tr('share.successMsg', 'Successful! Link copied & ready to share.') %>"
-            >
-              <i class="bi bi-link-45deg me-1"></i><%= tr("share.copyBtn", "Copy Link") %>
-            </button>
-          </div>
-        </div>
-
-        <!-- Step 2: confirm & share to selected app -->
-        <div id="shareStepConfirm" class="d-none">
+        <!-- Auto-populated Post Text (Title / Content) -->
+        <div class="mb-3">
           <label class="form-label small fw-semibold text-dark mb-1" for="shareMessageInput">
             <%= tr("share.messageLabel", "Your message") %>
           </label>
-          <textarea id="shareMessageInput" class="form-control form-control-sm rounded-3 mb-2" rows="2"></textarea>
+          <textarea id="shareMessageInput" class="form-control form-control-sm rounded-3" rows="2"></textarea>
+        </div>
 
-          <div class="theme-subtle-box small text-secondary mb-3 d-none" id="shareAppHint" style="line-height: 1.5;"></div>
+        <!-- 4 Supported Text-Sharing Platforms -->
+        <div class="share-app-grid mb-3" role="group" aria-label="<%= tr('share.title', 'Share this Post') %>">
+          <% shareApps.forEach((app) => { %>
+            <a
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="share-app-item"
+              data-share-platform="<%= app.key %>"
+              aria-label="<%= tr('share.shareTo', 'Share to') %> <%= app.name %>"
+            >
+              <span class="share-app-icon" aria-hidden="true">
+                <i class="bi <%= app.icon %>"></i>
+              </span>
+              <span class="share-app-name"><%= app.name %></span>
+            </a>
+          <% }) %>
+        </div>
 
-          <button type="button" class="btn w-100 rounded-pill fw-semibold text-white py-2 d-inline-flex align-items-center justify-content-center gap-2" id="shareConfirmBtn">
-            <i class="bi" id="shareConfirmIcon"></i>
-            <span id="shareConfirmText"><%= tr("share.shareBtn", "Share") %></span>
+        <!-- Direct Link Copy -->
+        <div class="input-group input-group-sm">
+          <input type="text" id="shareModalUrlInput" class="form-control rounded-start-pill" readonly aria-label="Share link" />
+          <button
+            type="button"
+            id="shareModalCopyBtn"
+            class="btn btn-brand-rose rounded-end-pill px-3 fw-semibold"
+            data-success-msg="<%= tr('share.successMsg', 'Successful! Link copied & ready to share.') %>"
+          >
+            <i class="bi bi-link-45deg me-1" aria-hidden="true"></i><%= tr("share.copyBtn", "Copy Link") %>
           </button>
-          <a href="#" target="_blank" rel="noopener" class="btn btn-light btn-sm w-100 rounded-pill mt-2 text-secondary d-none" id="shareDownloadImgBtn" download>
-            <i class="bi bi-download me-1"></i><%= tr("share.downloadImage", "Save post image") %>
-          </a>
         </div>
       </div>
     </div>
@@ -153,12 +138,6 @@
 <div
   id="shareI18n"
   class="d-none"
-  data-share-to="<%= tr('share.shareTo', 'Share to') %>"
-  data-share-btn="<%= tr('share.shareBtn', 'Share') %>"
-  data-confirm-sub="<%= tr('share.confirmSub', 'Check your post preview, then tap Share.') %>"
-  data-hint-native="<%= tr('share.hintNative', 'doesn\'t let websites post directly. Tap Share to open your phone\'s share sheet and pick the app. On a computer, the post link is copied — paste it in the app (Story, DM, bio, or video description).') %>"
-  data-hint-copied="<%= tr('share.hintCopied', 'Link copied! Paste it in the app that just opened.') %>"
-  data-shared-ok="<%= tr('share.sharedOk', 'Successful! Shared.') %>"
   data-opened-ok="<%= tr('share.openedOk', 'Successful! Share window opened.') %>"
 ></div>
 

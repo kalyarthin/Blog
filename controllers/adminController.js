@@ -177,7 +177,7 @@ export async function changeUserRole(req, res) {
 
   if (!targetUserId || !ADMIN_ROLES.includes(nextRole)) {
     req.session.authError = "Invalid user or role selection.";
-    return res.status(400).redirect(redirectUrl);
+    return req.session.save(() => res.redirect(redirectUrl));
   }
 
   try {
