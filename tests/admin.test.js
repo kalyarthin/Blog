@@ -194,10 +194,15 @@ test("Non-admin USER is rejected at private admin login with 403", async () => {
 test("Admin can access all private dashboard tabs and ADMIN accounts are excluded from dashboard lists", async () => {
   const admin = await loginAdminConsole("admin@gmail.com", "123456");
 
-  for (const suffix of ["", "/users", "/posts", "/comments", "/reports"]) {
+  for (const suffix of ["", "/users", "/posts", "/categories", "/comments", "/reports", "/logs"]) {
     const res = await fetch(`${ADMIN_BASE}${suffix}`, { headers: { Cookie: admin.cookie } });
     assert.equal(res.status, 200, `Expected 200 OK on ${ADMIN_BASE}${suffix}`);
     const html = await res.text();
+    if (suffix === "") {
+      assert.ok(html.includes("Category Distribution"), "Overview should render Category Distribution");
+      assert.ok(!html.includes("(%)"), "Category Distribution percentages must not be blank");
+      assert.match(html, /\(\d+%\)/, "Category Distribution should display numeric percentages");
+    }
     assert.ok(html.includes("Admin Dashboard"), `${ADMIN_BASE}${suffix} renders Admin Dashboard header`);
     assert.ok(html.includes('content="noindex, nofollow, noarchive"'), "Private noindex meta tag present");
   }
@@ -567,7 +572,7 @@ test("QA Boundaries & Resilience: invalid IDs, 404s, open-redirect prevention, p
 
   // Pagination & Unicode/special-char search boundaries -> 200 OK
   for (const query of ["?page=0", "?page=-5", "?page=999999", "?page=abc", `?q=${encodeURIComponent("%_'\"✨no-match")}`]) {
-    for (const tab of ["/users", "/posts", "/comments", "/reports"]) {
+    for (const tab of ["/users", "/posts", "/categories", "/comments", "/reports"]) {
       const res = await fetch(`${ADMIN_BASE}${tab}${query}`, { headers: { Cookie: admin.cookie } });
       assert.equal(res.status, 200, `Expected 200 OK for ${tab}${query}`);
     }
@@ -577,7 +582,7 @@ test("QA Boundaries & Resilience: invalid IDs, 404s, open-redirect prevention, p
 test("QA Pagination Filter & Title Sort work across all admin tables", async () => {
   const admin = await loginAdminConsole("admin@gmail.com", "123456");
 
-  for (const tab of ["/users", "/posts", "/comments", "/reports"]) {
+  for (const tab of ["/users", "/posts", "/categories", "/comments", "/reports"]) {
     for (const sort of ["title_asc", "title_desc"]) {
       const res = await fetch(`${ADMIN_BASE}${tab}?limit=5&sort=${sort}`, {
         headers: { Cookie: admin.cookie },
@@ -587,5 +592,219 @@ test("QA Pagination Filter & Title Sort work across all admin tables", async () 
       assert.ok(html.includes(`value="5" selected`), `${tab} preserves limit=5 selection`);
       assert.ok(html.includes(`value="${sort}" selected`), `${tab} preserves sort=${sort} selection`);
     }
+  }
+});
+
+test("Admin Category CRUD: create, duplicate guard, rename with post cascade, in-use delete guard, and delete", async () => {
+  const admin = await loginAdminConsole("admin@gmail.com", "123456");
+  const writer = await loginPublicAs("sulin@gmail.com", "123456");
+
+  // 1. Initial GET /categories lists seeded default categories
+  const listRes = await fetch(`${ADMIN_BASE}/categories`, { headers: { Cookie: admin.cookie } });
+  assert.equal(listRes.status, 200);
+  const listHtml = await listRes.text();
+  assert.ok(listHtml.includes("Luxury"), "Expected seeded category Luxury");
+
+  // 2. Reject invalid (too short) category name
+  const invalidRes = await fetch(`${ADMIN_BASE}/categories`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf, name: "A" }),
+    redirect: "manual",
+  });
+  assert.equal(invalidRes.status, 302);
+  const invalidHtml = await (
+    await fetch(`${ADMIN_BASE}/categories`, { headers: { Cookie: admin.cookie } })
+  ).text();
+  assert.ok(invalidHtml.includes("between 2 and 40 characters"));
+
+  // 3. Create a new category
+  const initialName = `Avant Garde ${Date.now()}`;
+  const createRes = await fetch(`${ADMIN_BASE}/categories`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf, name: initialName }),
+    redirect: "manual",
+  });
+  assert.equal(createRes.status, 302);
+
+  const afterCreateHtml = await (
+    await fetch(`${ADMIN_BASE}/categories?q=${encodeURIComponent(initialName)}`, {
+      headers: { Cookie: admin.cookie },
+    })
+  ).text();
+  assert.ok(afterCreateHtml.includes(initialName), "Newly created category should appear in list");
+
+  // Extract category ID from its rename form action
+  const idMatch = afterCreateHtml.match(/\/categories\/(\d+)\/update/);
+  assert.ok(idMatch, "Expected category update form action");
+  const categoryId = idMatch[1];
+
+  // 4. Reject case-insensitive duplicate
+  const dupRes = await fetch(`${ADMIN_BASE}/categories`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf, name: initialName.toLowerCase() }),
+    redirect: "manual",
+  });
+  assert.equal(dupRes.status, 302);
+  const dupHtml = await (
+    await fetch(`${ADMIN_BASE}/categories`, { headers: { Cookie: admin.cookie } })
+  ).text();
+  assert.ok(dupHtml.includes("already exists"));
+
+  // 5. Public writer can publish a post using the newly created category
+  const postTitle = `Category Cascade Story ${Date.now()}`;
+  const createPostRes = await fetch(`${BASE}/posts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: writer.cookie },
+    body: new URLSearchParams({
+      _csrf: writer.csrf,
+      title: postTitle,
+      category: initialName,
+      content: "Testing dynamic category creation and cascade rename.",
+      visibility: "PUBLIC",
+    }),
+    redirect: "manual",
+  });
+  assert.equal(createPostRes.status, 302);
+
+  // 6. Guardrail: deleting a category that still has stories is blocked
+  const blockedDeleteRes = await fetch(`${ADMIN_BASE}/categories/${categoryId}/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf }),
+    redirect: "manual",
+  });
+  assert.equal(blockedDeleteRes.status, 302);
+  const blockedHtml = await (
+    await fetch(`${ADMIN_BASE}/categories`, { headers: { Cookie: admin.cookie } })
+  ).text();
+  assert.ok(blockedHtml.includes("still use it"));
+
+  // 7. Rename category and verify post category cascades
+  const renamedName = `Resort Edit ${Date.now()}`;
+  const renameRes = await fetch(`${ADMIN_BASE}/categories/${categoryId}/update`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf, name: renamedName }),
+    redirect: "manual",
+  });
+  assert.equal(renameRes.status, 302);
+
+  const publicFilteredHtml = await (
+    await fetch(`${BASE}/posts?category=${encodeURIComponent(renamedName)}`)
+  ).text();
+  assert.ok(publicFilteredHtml.includes(postTitle), "Renamed category should cascade to existing posts");
+
+  // 8. Clean up: delete the post via admin, then delete the now-unused category
+  const adminPostsHtml = await (
+    await fetch(`${ADMIN_BASE}/posts?q=${encodeURIComponent(postTitle)}`, {
+      headers: { Cookie: admin.cookie },
+    })
+  ).text();
+  const postIdMatch = adminPostsHtml.match(/\/posts\/(\d+)\/delete/);
+  assert.ok(postIdMatch, "Expected created post in admin posts list");
+  await fetch(`${ADMIN_BASE}/posts/${postIdMatch[1]}/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf }),
+    redirect: "manual",
+  });
+
+  const deleteRes = await fetch(`${ADMIN_BASE}/categories/${categoryId}/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+    body: new URLSearchParams({ _csrf: admin.csrf }),
+    redirect: "manual",
+  });
+  assert.equal(deleteRes.status, 302);
+
+  const afterDeleteHtml = await (
+    await fetch(`${ADMIN_BASE}/categories?q=${encodeURIComponent(renamedName)}`, {
+      headers: { Cookie: admin.cookie },
+    })
+  ).text();
+  assert.ok(afterDeleteHtml.includes("Deleted category"), "Expected deletion confirmation flash");
+  assert.ok(afterDeleteHtml.includes("No categories match your search."), "Deleted category should no longer appear in table");
+});
+
+test("Admin Activity Logs & Per-User History: records user and admin events and filters accurately", async () => {
+  const writer = await loginPublicAs("sulin@gmail.com", "123456");
+  const admin = await loginAdminConsole("admin@gmail.com", "123456");
+
+  // 1. Writer creates a post -> should record USER_LOGIN and POST_CREATE
+  const uniqueTitle = `Audit Trail Story ${Date.now()}`;
+  const createRes = await fetch(`${BASE}/posts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: writer.cookie },
+    body: new URLSearchParams({
+      _csrf: writer.csrf,
+      title: uniqueTitle,
+      category: "Luxury",
+      content: "Testing activity log recording.",
+      visibility: "PUBLIC",
+    }),
+    redirect: "manual",
+  });
+  assert.equal(createRes.status, 302);
+
+  // 2. Admin /logs displays ADMIN_LOGIN and POST_CREATE
+  const logsRes = await fetch(`${ADMIN_BASE}/logs?q=${encodeURIComponent(uniqueTitle)}`, {
+    headers: { Cookie: admin.cookie },
+  });
+  assert.equal(logsRes.status, 200);
+  const logsHtml = await logsRes.text();
+  assert.ok(logsHtml.includes("POST_CREATE"), "Expected POST_CREATE action badge in /logs");
+  assert.ok(logsHtml.includes(uniqueTitle), "Expected created post summary in /logs");
+
+  // 3. Action filter works
+  const authLogsRes = await fetch(`${ADMIN_BASE}/logs?action=USER_LOGIN`, {
+    headers: { Cookie: admin.cookie },
+  });
+  assert.equal(authLogsRes.status, 200);
+  const authLogsHtml = await authLogsRes.text();
+  assert.ok(authLogsHtml.includes("USER_LOGIN"), "Expected USER_LOGIN in filtered logs");
+
+  // 4. Per-user history page (/users/:id/history) works
+  const usersHtml = await (
+    await fetch(`${ADMIN_BASE}/users?q=${encodeURIComponent("sulin@gmail.com")}`, {
+      headers: { Cookie: admin.cookie },
+    })
+  ).text();
+  const historyMatch = usersHtml.match(/\/users\/(\d+)\/history/);
+  assert.ok(historyMatch, "Expected History link on member row");
+  const sulinId = historyMatch[1];
+
+  const historyRes = await fetch(`${ADMIN_BASE}/users/${sulinId}/history`, {
+    headers: { Cookie: admin.cookie },
+  });
+  assert.equal(historyRes.status, 200);
+  const historyHtml = await historyRes.text();
+  assert.ok(historyHtml.includes("sulin@gmail.com"), "Expected member email on user history page");
+  assert.ok(historyHtml.includes(uniqueTitle), "Expected user's post creation in their history");
+
+  // 5. Invalid user history ID redirects cleanly to /users
+  const badHistoryRes = await fetch(`${ADMIN_BASE}/users/99999999/history`, {
+    headers: { Cookie: admin.cookie },
+    redirect: "manual",
+  });
+  assert.equal(badHistoryRes.status, 302);
+  assert.equal(badHistoryRes.headers.get("location"), `${ADMIN_BASE_PATH}/users`);
+
+  // Clean up test post
+  const adminPostsHtml = await (
+    await fetch(`${ADMIN_BASE}/posts?q=${encodeURIComponent(uniqueTitle)}`, {
+      headers: { Cookie: admin.cookie },
+    })
+  ).text();
+  const postIdMatch = adminPostsHtml.match(/\/posts\/(\d+)\/delete/);
+  if (postIdMatch) {
+    await fetch(`${ADMIN_BASE}/posts/${postIdMatch[1]}/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: admin.cookie },
+      body: new URLSearchParams({ _csrf: admin.csrf }),
+      redirect: "manual",
+    });
   }
 });

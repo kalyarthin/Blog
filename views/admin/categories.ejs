@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <%- include('partials/adminHead') %>
+  </head>
+  <body class="adm-body">
+    <%
+      const basePath = typeof adminBasePath === "string" && adminBasePath ? adminBasePath : "/private-admin";
+      const filters = typeof adminFilters === "object" && adminFilters ? adminFilters : {};
+      const perPageOpts = Array.isArray(pageSizeOptions) ? pageSizeOptions : [5, 10, 20, 50];
+      const currentReturnUrl = typeof currentUrl === "string" && currentUrl ? currentUrl : `${basePath}/categories`;
+      const nextTitleSort = filters.sort === "title_asc" ? "title_desc" : "title_asc";
+      const titleSortParams = new URLSearchParams({
+        ...(filters.q ? { q: filters.q } : {}),
+        ...(filters.limit ? { limit: filters.limit } : {}),
+        sort: nextTitleSort,
+      });
+    %>
+    <%- include('partials/adminShellStart') %>
+
+    <!-- Create Category -->
+    <form action="<%= basePath %>/categories" method="POST" class="adm-card adm-filter-bar mb-3">
+      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-8 col-lg-9">
+          <label for="newCategoryName" class="form-label small fw-semibold mb-1">New Fashion Category</label>
+          <input
+            type="text"
+            id="newCategoryName"
+            name="name"
+            class="adm-input"
+            placeholder="e.g. Avant-Garde, Resort Wear, Knitwear..."
+            minlength="2"
+            maxlength="40"
+            required
+          />
+        </div>
+        <div class="col-12 col-md-4 col-lg-3 d-grid">
+          <button type="submit" class="adm-btn adm-btn-primary">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Add Category</span>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Filter Categories -->
+    <form action="<%= basePath %>/categories" method="GET" class="adm-card adm-filter-bar">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-5">
+          <label for="adminCategorySearch" class="visually-hidden">Search categories</label>
+          <input
+            type="text"
+            id="adminCategorySearch"
+            name="q"
+            value="<%= filters.q || '' %>"
+            class="adm-input"
+            placeholder="Search by name or slug..."
+          />
+        </div>
+        <div class="col-6 col-md-3">
+          <label for="adminCategorySort" class="visually-hidden">Sort categories</label>
+          <select id="adminCategorySort" name="sort" class="adm-select">
+            <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
+            <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
+            <option value="most_posts" <%= filters.sort === 'most_posts' ? 'selected' : '' %>>Most Stories</option>
+            <option value="title_asc" <%= filters.sort === 'title_asc' ? 'selected' : '' %>>Name (A → Z)</option>
+            <option value="title_desc" <%= filters.sort === 'title_desc' ? 'selected' : '' %>>Name (Z → A)</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="adminCategoryLimit" class="visually-hidden">Rows per page</label>
+          <select id="adminCategoryLimit" name="limit" class="adm-select">
+            <% perPageOpts.forEach((opt) => { %>
+              <option value="<%= opt %>" <%= String(filters.limit || 10) === String(opt) ? 'selected' : '' %>><%= opt %> / pg</option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex align-items-center justify-content-md-end gap-2">
+          <button type="submit" class="adm-btn adm-btn-primary">Filter</button>
+          <a href="<%= basePath %>/categories" class="adm-btn adm-btn-ghost">Reset</a>
+        </div>
+      </div>
+    </form>
+
+    <% if (categories.length === 0) { %>
+      <div class="adm-card p-5 text-center">
+        <i class="bi bi-tags fs-2 d-block mb-2" style="color: var(--adm-text-muted);" aria-hidden="true"></i>
+        <p class="small mb-3" style="color: var(--adm-text-muted);">No categories match your search.</p>
+        <a href="<%= basePath %>/categories" class="adm-btn adm-btn-ghost">Reset Filters</a>
+      </div>
+    <% } else { %>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th scope="col">
+                <a href="<%= basePath %>/categories?<%= titleSortParams.toString() %>" class="text-decoration-none d-inline-flex align-items-center gap-1" style="color: inherit;">
+                  <span>Category</span>
+                  <i class="bi <%= filters.sort === 'title_asc' ? 'bi-sort-alpha-down' : (filters.sort === 'title_desc' ? 'bi-sort-alpha-up' : 'bi-arrow-down-up') %>" aria-hidden="true"></i>
+                </a>
+              </th>
+              <th scope="col">Slug</th>
+              <th scope="col">Stories</th>
+              <th scope="col">Created</th>
+              <th scope="col" class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% categories.forEach((cat) => { %>
+              <tr>
+                <td class="fw-semibold"><%= cat.name %></td>
+                <td>
+                  <code class="adm-mono" style="font-size: 0.78rem; color: var(--adm-text-secondary);"><%= cat.slug %></code>
+                </td>
+                <td>
+                  <a
+                    href="<%= basePath %>/posts?category=<%= encodeURIComponent(cat.name) %>"
+                    class="adm-pill <%= cat.postCount > 0 ? 'is-neutral' : 'is-warning' %> text-decoration-none"
+                    title="View stories in <%= cat.name %>"
+                  >
+                    <span class="adm-num"><%= cat.postCount %></span>
+                    <span><%= cat.postCount === 1 ? 'story' : 'stories' %></span>
+                  </a>
+                </td>
+                <td class="adm-mono" style="font-size: 0.78rem; color: var(--adm-text-muted);">
+                  <%= new Date(cat.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) %>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex align-items-center justify-content-end gap-2 flex-wrap">
+                    <form
+                      action="<%= basePath %>/categories/<%= cat.id %>/update"
+                      method="POST"
+                      class="d-inline-flex align-items-center gap-1 m-0"
+                    >
+                      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+                      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                      <label for="renameCategory-<%= cat.id %>" class="visually-hidden">Rename <%= cat.name %></label>
+                      <input
+                        type="text"
+                        id="renameCategory-<%= cat.id %>"
+                        name="name"
+                        value="<%= cat.name %>"
+                        class="adm-input"
+                        style="width: 150px; padding-top: 0.32rem; padding-bottom: 0.32rem;"
+                        minlength="2"
+                        maxlength="40"
+                        required
+                      />
+                      <button type="submit" class="adm-btn adm-btn-ghost">Rename</button>
+                    </form>
+
+                    <form
+                      action="<%= basePath %>/categories/<%= cat.id %>/delete"
+                      method="POST"
+                      class="m-0"
+                      data-adm-confirm
+                      data-confirm-danger="true"
+                      data-confirm-title="Delete Category"
+                      data-confirm-message="Permanently delete category &quot;<%= cat.name %>&quot;?"
+                    >
+                      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+                      <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
+                      <button
+                        type="submit"
+                        class="adm-btn adm-btn-outline-danger"
+                        <%= cat.postCount > 0 ? 'disabled aria-disabled="true" title="Cannot delete a category that still has stories"' : '' %>
+                      >
+                        <i class="bi bi-trash" aria-hidden="true"></i>
+                        <span class="visually-hidden">Delete category <%= cat.name %></span>
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <%- include('partials/pagination', { basePath: `${basePath}/categories`, pagination, adminFilters: filters }) %>
+    <% } %>
+
+    <%- include('partials/adminShellEnd') %>
+  </body>
+</html>

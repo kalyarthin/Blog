@@ -71,11 +71,10 @@
           <%= tr("footer.categories", "Categories") %>
         </h3>
         <ul class="list-unstyled d-flex flex-column gap-2 small mb-0">
-          <li><a href="/posts?category=Luxury" class="footer-nav-link"><%= trCat("Luxury") %></a></li>
-          <li><a href="/posts?category=Streetwear" class="footer-nav-link"><%= trCat("Streetwear") %></a></li>
-          <li><a href="/posts?category=Haute%20Couture" class="footer-nav-link"><%= trCat("Haute Couture") %></a></li>
-          <li><a href="/posts?category=Minimalist" class="footer-nav-link"><%= trCat("Minimalist") %></a></li>
-          <li><a href="/posts?category=Runway" class="footer-nav-link"><%= trCat("Runway") %></a></li>
+          <% const footerCats = typeof fashionCategories !== "undefined" && Array.isArray(fashionCategories) ? fashionCategories : []; %>
+          <% footerCats.forEach((cat) => { %>
+            <li><a href="/posts?category=<%= encodeURIComponent(cat) %>" class="footer-nav-link"><%= trCat(cat) %></a></li>
+          <% }) %>
         </ul>
       </div>
     </div>

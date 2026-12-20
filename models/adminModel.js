@@ -1,5 +1,6 @@
 import prisma, { pool } from "../lib/prisma.js";
-import { FASHION_CATEGORIES, POST_VISIBILITY_OPTIONS } from "./postModel.js";
+import { POST_VISIBILITY_OPTIONS } from "./postModel.js";
+import { getAllCategoryNames } from "./categoryModel.js";
 
 export const ADMIN_ROLES = ["USER", "ADMIN"];
 export const ADMIN_PAGE_SIZE_OPTIONS = [5, 10, 20, 50];
@@ -204,8 +205,10 @@ export async function getAdminOverviewStats({ days = 14 } = {}) {
   const activitySeries = [...seriesMap.values()];
   const maxDailyActivity = Math.max(1, ...activitySeries.map((d) => d.total));
 
+  const categoryNames = await getAllCategoryNames();
   const categoryMap = new Map(categoryGrouped.map((row) => [row.category, row._count.id]));
-  const categoryBreakdown = FASHION_CATEGORIES.map((cat) => {
+  const allCategoryKeys = [...new Set([...categoryNames, ...categoryMap.keys()])];
+  const categoryBreakdown = allCategoryKeys.map((cat) => {
     const count = categoryMap.get(cat) || 0;
     const sharePercent = totalPosts > 0 ? Math.round((count / totalPosts) * 100) : 0;
     return { category: cat, count, sharePercent };
@@ -384,7 +387,8 @@ export async function findAdminPosts({
   pageSize = 10,
 } = {}) {
   const cleanQuery = typeof q === "string" ? q.trim() : "";
-  const cleanCategory = FASHION_CATEGORIES.includes(category) ? category : "";
+  const categoryNames = category ? await getAllCategoryNames() : [];
+  const cleanCategory = categoryNames.includes(category) ? category : "";
   const cleanVisibility = POST_VISIBILITY_OPTIONS.includes(visibility) ? visibility : "";
   const safePageSize = normalizeAdminPageSize(pageSize, 10);
   const andClauses = [];

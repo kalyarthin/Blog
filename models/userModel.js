@@ -167,12 +167,15 @@ export async function findOrCreateOAuthUser({
     return { user: existingOAuth.user, isNewUser: false };
   }
 
-  if (!email) {
+  const resolvedEmail =
+    email || (provider === "facebook" ? `facebook-${providerAccountId}@oauth.local` : "");
+
+  if (!resolvedEmail) {
     return { error: "EMAIL_REQUIRED" };
   }
 
   const existingUser = await prisma.user.findUnique({
-    where: { email },
+    where: { email: resolvedEmail },
     select: USER_PROFILE_SELECT,
   });
 
@@ -186,7 +189,7 @@ export async function findOrCreateOAuthUser({
         data: {
           provider,
           providerAccountId,
-          email,
+          email: email || null,
           userId: existingUser.id,
         },
       });
@@ -205,20 +208,20 @@ export async function findOrCreateOAuthUser({
     return { user: linkedUser, isNewUser: false };
   }
 
-  const fallbackName = email.split("@")[0] || "Fashion Writer";
+  const fallbackName = resolvedEmail.split("@")[0] || "Fashion Writer";
   const displayName = formatTitleCase(name || fallbackName) || "Fashion Writer";
 
   const createdUser = await prisma.user.create({
     data: {
       username: displayName,
-      email,
+      email: resolvedEmail,
       password: null,
       avatarUrl: avatarUrl || null,
       oauthAccounts: {
         create: {
           provider,
           providerAccountId,
-          email,
+          email: email || null,
         },
       },
     },

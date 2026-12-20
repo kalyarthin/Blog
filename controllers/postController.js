@@ -6,7 +6,6 @@ import {
   createPostRecord,
   deleteCommentById,
   deletePostById,
-  FASHION_CATEGORIES,
   findAllMentionUsers,
   findCategoryCounts,
   findCommentsForPost,
@@ -24,6 +23,9 @@ import {
   updatePostById,
 } from "../models/postModel.js";
 import { notifyFollowersOfNewPost } from "../models/userModel.js";
+import { getAllCategoryNames } from "../models/categoryModel.js";
+import { extractRequestMeta, recordActivityLog } from "../models/activityLogModel.js";
+import { resolvePublicBaseUrl, resolvePublicImageUrl } from "../lib/urlHelper.js";
 
 async function validatePostPayload(body) {
   const rawTitle = typeof body.title === "string" ? body.title.trim() : "";
@@ -68,7 +70,8 @@ async function validatePostPayload(body) {
     parsedReadTime = num;
   }
 
-  if (!plainTitle || !plainContent || !FASHION_CATEGORIES.includes(category)) {
+  const validCategories = await getAllCategoryNames();
+  if (!plainTitle || !plainContent || !validCategories.includes(category)) {
     return {
       ok: false,
       error: "Please enter a title, select a fashion category, and write your post content.",
@@ -98,17 +101,18 @@ export async function listPosts(req, res) {
   const viewerId = req.session.userId || null;
 
   try {
-    const [rawPosts, categoryCounts, trendingPosts] = await Promise.all([
+    const [rawPosts, categoryCounts, trendingPosts, fashionCategories] = await Promise.all([
       findPosts({ category, q, viewerId }),
       findCategoryCounts(viewerId),
       findTrendingPosts(6),
+      getAllCategoryNames(),
     ]);
     const posts = await attachPostInteractionState(rawPosts, viewerId);
     return res.render("posts/list", {
       title: category ? `${category} Fashion Posts` : "Read Posts",
       posts,
       trendingPosts,
-      fashionCategories: FASHION_CATEGORIES,
+      fashionCategories,
       categoryCounts,
       filters: { category, q },
     });
@@ -118,21 +122,25 @@ export async function listPosts(req, res) {
   }
 }
 
-export function showCreatePost(_req, res) {
+export async function showCreatePost(_req, res) {
+  const fashionCategories = await getAllCategoryNames();
   return res.render("posts/create", {
     title: "Create Post",
-    fashionCategories: FASHION_CATEGORIES,
+    fashionCategories,
     error: null,
     formData: { visibility: "PUBLIC" },
   });
 }
 
 export async function createPost(req, res) {
-  const validated = await validatePostPayload(req.body);
+  const [validated, fashionCategories] = await Promise.all([
+    validatePostPayload(req.body),
+    getAllCategoryNames(),
+  ]);
   if (!validated.ok) {
     return res.status(400).render("posts/create", {
       title: "Create Post",
-      fashionCategories: FASHION_CATEGORIES,
+      fashionCategories,
       error: validated.error,
       formData: validated.formData,
     });
@@ -146,6 +154,15 @@ export async function createPost(req, res) {
     if (created.visibility === "PUBLIC") {
       await notifyFollowersOfNewPost(req.session.userId, created);
     }
+    void recordActivityLog({
+      ...extractRequestMeta(req),
+      targetUserId: req.session.userId,
+      action: "POST_CREATE",
+      entityType: "POST",
+      entityId: created.id,
+      summary: `Published story "${created.title}" in ${created.category}.`,
+      metadata: { category: created.category, visibility: created.visibility },
+    });
     const visLabel = created.visibility === "ONLY_ME" ? " (Only Me)" : "";
     req.session.status = `Published "${created.title}" in ${created.category}${visLabel}.`;
     if (created.visibility === "ONLY_ME") {
@@ -156,7 +173,7 @@ export async function createPost(req, res) {
     console.error("Error creating post:", error);
     return res.status(500).render("posts/create", {
       title: "Create Post",
-      fashionCategories: FASHION_CATEGORIES,
+      fashionCategories,
       error: "Unable to publish post right now. Please try again.",
       formData: validated.formData,
     });
@@ -180,10 +197,11 @@ export async function showEditPost(req, res) {
       return res.redirect(`/profile/${post.authorId}`);
     }
 
+    const fashionCategories = await getAllCategoryNames();
     return res.render("posts/edit", {
       title: `Edit · ${post.title}`,
       post,
-      fashionCategories: FASHION_CATEGORIES,
+      fashionCategories,
       error: null,
       formData: {
         title: post.title,
@@ -219,18 +237,30 @@ export async function updatePost(req, res) {
       return res.redirect(`/profile/${existing.authorId}`);
     }
 
-    const validated = await validatePostPayload(req.body);
+    const [validated, fashionCategories] = await Promise.all([
+      validatePostPayload(req.body),
+      getAllCategoryNames(),
+    ]);
     if (!validated.ok) {
       return res.status(400).render("posts/edit", {
         title: `Edit · ${existing.title}`,
         post: existing,
-        fashionCategories: FASHION_CATEGORIES,
+        fashionCategories,
         error: validated.error,
         formData: validated.formData,
       });
     }
 
     const updated = await updatePostById(postId, validated.data);
+    void recordActivityLog({
+      ...extractRequestMeta(req),
+      targetUserId: req.session.userId,
+      action: "POST_UPDATE",
+      entityType: "POST",
+      entityId: updated.id,
+      summary: `Updated story "${updated.title}".`,
+      metadata: { category: updated.category, visibility: updated.visibility },
+    });
     req.session.status = `Updated "${updated.title}".`;
     return res.redirect(`/profile/${req.session.userId}`);
   } catch (error) {
@@ -257,6 +287,14 @@ export async function deletePost(req, res) {
     }
 
     await deletePostById(postId);
+    void recordActivityLog({
+      ...extractRequestMeta(req),
+      targetUserId: req.session.userId,
+      action: "POST_DELETE",
+      entityType: "POST",
+      entityId: postId,
+      summary: `Deleted story "${existing.title}".`,
+    });
     req.session.status = `Successful! Deleted "${existing.title}".`;
     const rawRedirect = typeof req.body.redirectTo === "string" ? req.body.redirectTo : "";
     const safeRedirect =
@@ -292,22 +330,34 @@ export async function showPostDetail(req, res) {
       findAllMentionUsers(),
     ]);
 
-    const origin = `${req.protocol}://${req.get("host")}`;
-    const rawDesc = (post.subtitle || post.content || "").replace(/\s+/g, " ").trim();
+    const origin = resolvePublicBaseUrl(req);
+    const shareTitle = stripHtmlToText(post.title) || "BLOG Story";
+    const rawDesc = stripHtmlToText(post.subtitle || post.content || "");
     const shareDescription = rawDesc.length > 160 ? `${rawDesc.slice(0, 157)}...` : rawDesc;
-    const rawImg = post.imageUrl || "";
-    const shareImage = rawImg
-      ? /^https?:\/\//i.test(rawImg)
-        ? rawImg
-        : `${origin}${rawImg.startsWith("/") ? "" : "/"}${rawImg}`
-      : "";
+    const categoryFallbacks = {
+      Luxury: "/images/featured-luxury.jpg",
+      "Haute Couture": "/images/featured-luxury.jpg",
+      Accessories: "/images/featured-luxury.jpg",
+      Streetwear: "/images/featured-streetwear.jpg",
+      Runway: "/images/featured-streetwear.jpg",
+      Minimalist: "/images/featured-minimalist.jpg",
+      Vintage: "/images/featured-minimalist.jpg",
+      Sustainable: "/images/featured-minimalist.jpg",
+    };
+    const shareImage = resolvePublicImageUrl(
+      post.imageUrl,
+      origin,
+      categoryFallbacks[post.category] || "/images/featured-luxury.jpg",
+    );
 
     return res.render("posts/show", {
-      title: post.title,
+      title: shareTitle,
       post,
       comments,
       mentionUsers,
       shareMeta: {
+        type: "article",
+        title: shareTitle,
         url: `${origin}/posts/${post.id}`,
         description: shareDescription,
         image: shareImage,
@@ -430,6 +480,13 @@ export async function reportPost(req, res) {
 
   try {
     await reportPostById(postId, req.session.userId);
+    void recordActivityLog({
+      ...extractRequestMeta(req),
+      action: "POST_REPORT",
+      entityType: "REPORT",
+      entityId: postId,
+      summary: `Reported post #${postId}.`,
+    });
     req.session.status = "Successful! Post reported. Thank you for helping keep our community safe.";
   } catch (error) {
     console.error("Error reporting post:", error);
@@ -466,6 +523,15 @@ export async function addComment(req, res) {
       req.session.authError = "Unable to post comment.";
       return res.redirect(`/posts/${postId}#comments`);
     }
+    void recordActivityLog({
+      ...extractRequestMeta(req),
+      targetUserId: req.session.userId,
+      action: "COMMENT_CREATE",
+      entityType: "COMMENT",
+      entityId: created.id,
+      summary: `Commented on post #${postId}.`,
+      metadata: { postId, parentId: parentId || null },
+    });
     return res.redirect(`/posts/${postId}#comment-${created.id}`);
   } catch (error) {
     console.error("Error adding comment:", error);

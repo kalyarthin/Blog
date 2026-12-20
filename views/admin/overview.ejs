@@ -183,17 +183,18 @@
           <% if (categoryBreakdown.length === 0) { %>
             <p class="small mb-0" style="color: var(--adm-text-muted);">No published stories yet.</p>
           <% } else { %>
-            <div class="d-flex flex-column gap-3">
-              <% categoryBreakdown.slice(0, 6).forEach((item) => { %>
+            <div class="d-flex flex-column gap-3" style="max-height: 290px; overflow-y: auto; padding-right: 4px;">
+              <% categoryBreakdown.forEach((item) => { %>
+                <% const pct = typeof item.sharePercent === "number" ? item.sharePercent : (Number(item.percentage) || 0); %>
                 <div>
                   <div class="d-flex align-items-center justify-content-between small mb-1">
                     <span class="fw-semibold"><%= trCat(item.category) %></span>
                     <span class="adm-mono" style="color: var(--adm-text-muted); font-size: 0.78rem;">
-                      <%= item.count %> (<%= item.percentage %>%)
+                      <%= item.count %> (<%= pct %>%)
                     </span>
                   </div>
                   <div class="adm-bar-track">
-                    <div class="adm-bar-fill" style="width: <%= item.percentage %>%;"></div>
+                    <div class="adm-bar-fill" style="width: <%= pct %>%;"></div>
                   </div>
                 </div>
               <% }) %>

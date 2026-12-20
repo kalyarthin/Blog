@@ -1,6 +1,7 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import prisma from "../lib/prisma.js";
+import { FASHION_CATEGORIES } from "../models/postModel.js";
 
 const SEED_PASSWORD = "123456";
 const toSeedGmail = (name) => `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}@gmail.com`;
@@ -273,6 +274,18 @@ async function main() {
       });
       createdCount += 1;
     }
+  }
+
+  for (const name of FASHION_CATEGORIES) {
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    await prisma.category.upsert({
+      where: { name },
+      update: { slug },
+      create: { name, slug },
+    });
   }
 
   console.log(`Fashion writers ready: ${userMap.size}, newly created posts: ${createdCount}`);
