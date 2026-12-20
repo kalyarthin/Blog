@@ -103,9 +103,31 @@ body.adm-body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Focus visibility */
+/* Focus visibility & skip link */
 .adm-body :focus-visible {
   outline: 2px solid var(--adm-accent);
+  outline-offset: 2px;
+}
+
+.adm-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 1200;
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--adm-radius-md);
+  background: var(--adm-accent);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--adm-shadow-md);
+  transition: top 0.15s ease;
+}
+
+.adm-skip-link:focus-visible {
+  top: 0.75rem;
+  outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
 
@@ -627,9 +649,13 @@ body.adm-body {
   transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
+.adm-input:focus:not(:focus-visible),
+.adm-select:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .adm-input:focus,
 .adm-select:focus {
-  outline: none;
   border-color: var(--adm-accent);
   background: var(--adm-surface);
 }
@@ -820,6 +846,9 @@ body.adm-body {
   background: transparent;
   color: var(--adm-text);
   font-size: 0.95rem;
+}
+
+.adm-cmd-input:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -880,4 +909,15 @@ body.adm-body {
   overflow: hidden;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-body *,
+  .adm-body *::before,
+  .adm-body *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
