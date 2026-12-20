@@ -30,7 +30,7 @@
       <div class="col-12 col-sm-6 col-xl-3">
         <div class="adm-card adm-kpi-card">
           <div class="adm-kpi-head">
-            <span class="adm-kpi-label">Total Stories</span>
+            <span class="adm-kpi-label">Total Posts</span>
             <span class="adm-kpi-icon is-success"><i class="bi bi-journal-richtext" aria-hidden="true"></i></span>
           </div>
           <div class="adm-kpi-value"><%= kpis.totalPosts %></div>
@@ -83,13 +83,13 @@
             <div>
               <h2 class="h6 fw-bold mb-1">14-Day Community Telemetry</h2>
               <p class="small mb-0" style="color: var(--adm-text-muted);">
-                Daily stories, comments, and loves across the platform
+                Daily posts, comments, and loves across the platform
               </p>
             </div>
             <div class="d-flex align-items-center gap-3 small" style="color: var(--adm-text-muted);">
               <span class="d-inline-flex align-items-center gap-2">
                 <span class="rounded-1 d-inline-block" style="width: 10px; height: 10px; background: var(--adm-accent);"></span>
-                Stories &amp; Comments
+                Posts &amp; Comments
               </span>
               <span class="d-inline-flex align-items-center gap-2">
                 <span class="rounded-1 d-inline-block" style="width: 10px; height: 10px; background: #ec4899;"></span>
@@ -129,7 +129,7 @@
                 const baseY = padTop + plotHeight;
               %>
               <g class="adm-chart-bar">
-                <title><%= day.label %>: <%= day.posts %> stories, <%= day.comments %> comments, <%= day.likes %> loves</title>
+                <title><%= day.label %>: <%= day.posts %> posts, <%= day.comments %> comments, <%= day.likes %> loves</title>
                 <% if (totalH > 0) { %>
                   <rect
                     x="<%= x.toFixed(1) %>"
@@ -179,9 +179,9 @@
       <div class="col-lg-4">
         <div class="adm-card p-4 h-100">
           <h2 class="h6 fw-bold mb-1">Category Distribution</h2>
-          <p class="small mb-3" style="color: var(--adm-text-muted);">Stories by editorial vertical</p>
+          <p class="small mb-3" style="color: var(--adm-text-muted);">Posts by editorial vertical</p>
           <% if (categoryBreakdown.length === 0) { %>
-            <p class="small mb-0" style="color: var(--adm-text-muted);">No published stories yet.</p>
+            <p class="small mb-0" style="color: var(--adm-text-muted);">No published posts yet.</p>
           <% } else { %>
             <div class="d-flex flex-column gap-3" style="max-height: 290px; overflow-y: auto; padding-right: 4px;">
               <% categoryBreakdown.forEach((item) => { %>
@@ -216,7 +216,7 @@
             <div class="adm-subtle-box text-center py-4">
               <i class="bi bi-shield-check fs-3 d-block mb-1" style="color: var(--adm-success);" aria-hidden="true"></i>
               <div class="small fw-semibold">All Clear</div>
-              <div class="small" style="color: var(--adm-text-muted);">No open story reports.</div>
+              <div class="small" style="color: var(--adm-text-muted);">No open post reports.</div>
             </div>
           <% } else { %>
             <div class="d-flex flex-column gap-2">
@@ -239,11 +239,11 @@
       <div class="col-lg-4">
         <div class="adm-card p-4 h-100">
           <div class="d-flex align-items-center justify-content-between mb-3">
-            <h2 class="h6 fw-bold mb-0">Top Engaged Stories</h2>
+            <h2 class="h6 fw-bold mb-0">Top Engaged Posts</h2>
             <a href="<%= basePath %>/posts?sort=most_liked" class="small fw-semibold text-decoration-none" style="color: var(--adm-accent);">Explore</a>
           </div>
           <% if (topPosts.length === 0) { %>
-            <p class="small mb-0" style="color: var(--adm-text-muted);">No stories available.</p>
+            <p class="small mb-0" style="color: var(--adm-text-muted);">No posts available.</p>
           <% } else { %>
             <div class="d-flex flex-column gap-2">
               <% topPosts.forEach((post) => { %>

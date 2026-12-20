@@ -16,14 +16,14 @@
     <form action="<%= basePath %>/reports" method="GET" class="adm-card adm-filter-bar">
       <div class="row g-2 align-items-center">
         <div class="col-md-5">
-          <label for="adminReportSearch" class="visually-hidden">Search reported stories</label>
+          <label for="adminReportSearch" class="visually-hidden">Search reported posts</label>
           <input
             type="text"
             id="adminReportSearch"
             name="q"
             value="<%= filters.q || '' %>"
             class="adm-input"
-            placeholder="Search reported story title, author, or reporter..."
+            placeholder="Search reported post title, author, or reporter..."
           />
         </div>
         <div class="col-6 col-md-2">
@@ -58,7 +58,7 @@
         <i class="bi bi-shield-check fs-1 d-block mb-2" style="color: var(--adm-success);" aria-hidden="true"></i>
         <h2 class="h5 fw-bold mb-1">Moderation Queue Clear</h2>
         <p class="small mb-0" style="color: var(--adm-text-muted);">
-          No reported stories require attention right now.
+          No reported posts require attention right now.
         </p>
       </div>
     <% } else { %>
@@ -111,14 +111,14 @@
                     method="POST"
                     class="m-0"
                     data-adm-confirm
-                    data-confirm-title="Hide Story"
+                    data-confirm-title="Hide Post"
                     data-confirm-message="Hide &quot;<%= post.title %>&quot; from public feeds (Only Me)?"
                   >
                     <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
                     <input type="hidden" name="visibility" value="ONLY_ME" />
                     <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
                     <button type="submit" class="adm-btn adm-btn-ghost">
-                      <i class="bi bi-eye-slash" aria-hidden="true"></i>Hide Story
+                      <i class="bi bi-eye-slash" aria-hidden="true"></i>Hide Post
                     </button>
                   </form>
                 <% } %>
@@ -129,13 +129,13 @@
                   class="m-0"
                   data-adm-confirm
                   data-confirm-danger="true"
-                  data-confirm-title="Delete Reported Story"
-                  data-confirm-message="Permanently delete reported story &quot;<%= post.title %>&quot;?"
+                  data-confirm-title="Delete Reported Post"
+                  data-confirm-message="Permanently delete reported post &quot;<%= post.title %>&quot;?"
                 >
                   <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
                   <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
                   <button type="submit" class="adm-btn adm-btn-danger">
-                    <i class="bi bi-trash" aria-hidden="true"></i>Delete Story
+                    <i class="bi bi-trash" aria-hidden="true"></i>Delete Post
                   </button>
                 </form>
               </div>

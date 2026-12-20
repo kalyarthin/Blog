@@ -386,7 +386,7 @@ export async function changePostVisibility(req, res) {
       action: "ADMIN_POST_VISIBILITY",
       entityType: "POST",
       entityId: postId,
-      summary: `Set story "${result.post.title}" visibility to ${result.post.visibility}.`,
+      summary: `Set post "${result.post.title}" visibility to ${result.post.visibility}.`,
       metadata: { visibility: result.post.visibility },
     });
     return res.redirect(redirectUrl);
@@ -419,7 +419,7 @@ export async function removePost(req, res) {
       action: "ADMIN_POST_DELETE",
       entityType: "POST",
       entityId: postId,
-      summary: `Deleted story "${result.deletedPost.title}".`,
+      summary: `Deleted post "${result.deletedPost.title}".`,
     });
     return req.session.save(() => res.redirect(redirectUrl));
   } catch (error) {
@@ -628,7 +628,7 @@ export async function updateCategory(req, res) {
 
     const cascadedNote =
       result.updatedPostsCount > 0
-        ? ` Updated ${result.updatedPostsCount} story(ies).`
+        ? ` Updated ${result.updatedPostsCount} post(s).`
         : "";
     req.session.status = `Renamed category "${result.previousName}" to "${result.category.name}".${cascadedNote}`;
     void recordActivityLog({

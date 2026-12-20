@@ -40,7 +40,7 @@
       </a>
       <div class="studio-brand-badge">
         <span class="studio-status-dot" aria-hidden="true"></span>
-        <h1 class="h6 fw-bold mb-0"><%= isEditMode ? tr("posts.editHeading", "Edit Fashion Post") : tr("posts.createHeading", "Create Fashion Post") %></h1>
+        <h1 class="h6 fw-bold mb-0"><%= isEditMode ? tr("posts.editHeading", "Edit Post") : tr("posts.createHeading", "Create Post") %></h1>
       </div>
       <span class="studio-status-pill d-none d-md-inline-block" id="studioDraftStatus" aria-live="polite">
         <%= isEditMode ? tr("posts.editingStatus", "Editing") : tr("posts.readyStatus", "Ready") %>
@@ -219,23 +219,23 @@
         <p class="studio-section-label">1-Click Editorial Layouts</p>
 
         <button type="button" class="studio-template-card" data-template-id="runway">
-          <div class="studio-template-title"><i class="bi bi-sparkles me-1 text-brand-rose"></i>Runway Review</div>
-          <p class="studio-template-desc">Drop-cap opening, collection highlights, designer pull quote &amp; front-row verdict.</p>
+          <div class="studio-template-title"><i class="bi bi-sparkles me-1 text-brand-rose"></i>Feature Story</div>
+          <p class="studio-template-desc">Drop-cap opening, key highlights, pull quote &amp; closing takeaway.</p>
         </button>
 
         <button type="button" class="studio-template-card" data-template-id="lookbook">
-          <div class="studio-template-title"><i class="bi bi-camera me-1 text-brand-rose"></i>Street Style Lookbook</div>
-          <p class="studio-template-desc">Lead deck, 2-column outfit breakdown, styling tip &amp; shop-the-look CTA.</p>
+          <div class="studio-template-title"><i class="bi bi-columns-gap me-1 text-brand-rose"></i>Comparison &amp; Notes</div>
+          <p class="studio-template-desc">Lead deck, 2-column breakdown, pro tip &amp; call-to-action button.</p>
         </button>
 
         <button type="button" class="studio-template-card" data-template-id="capsule">
-          <div class="studio-template-title"><i class="bi bi-bag-heart me-1 text-brand-rose"></i>Capsule Wardrobe Guide</div>
-          <p class="studio-template-desc">Curated checklist, fabric notes &amp; collapsible care guide accordion.</p>
+          <div class="studio-template-title"><i class="bi bi-list-check me-1 text-brand-rose"></i>How-To &amp; Checklist</div>
+          <p class="studio-template-desc">Structured checklist, step notes &amp; collapsible FAQ accordion.</p>
         </button>
 
         <button type="button" class="studio-template-card" data-template-id="spotlight">
-          <div class="studio-template-title"><i class="bi bi-mic me-1 text-brand-rose"></i>Designer Spotlight</div>
-          <p class="studio-template-desc">Interview Q&amp;A structure with highlighted quotes and atelier notes.</p>
+          <div class="studio-template-title"><i class="bi bi-mic me-1 text-brand-rose"></i>Q&amp;A Spotlight</div>
+          <p class="studio-template-desc">Interview Q&amp;A structure with highlighted quotes and key insights.</p>
         </button>
       </div>
     </aside>
@@ -356,47 +356,6 @@
       <!-- Device Frame -->
       <div class="studio-canvas-scroll">
       <div class="studio-device-frame" id="studioDeviceFrame">
-        <!-- Cover Hero Dropzone -->
-        <div
-          id="studioCoverZone"
-          class="studio-cover-zone <%= fd.imageUrl ? 'has-image' : '' %>"
-        >
-          <div id="studioCoverEmpty" class="<%= fd.imageUrl ? 'd-none' : '' %>">
-            <i class="bi bi-image fs-2 text-brand-rose d-block mb-2"></i>
-            <div class="fw-semibold small mb-1"><%= tr("posts.coverDropTitle", "Add an Editorial Cover Image") %></div>
-            <p class="small text-secondary mb-3" style="font-size: 0.76rem;">
-              <%= tr("posts.coverUrlHint", "Upload a photo, paste a direct URL in the right panel, or pick a quick sample") %>
-            </p>
-            <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
-              <label for="postImageFile" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3" style="cursor: pointer;">
-                <i class="bi bi-upload me-1"></i><%= tr("posts.uploadPhoto", "Upload Photo") %>
-              </label>
-              <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-sample-img="/images/featured-luxury.jpg"><%= trCat("Luxury") %></button>
-              <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-sample-img="/images/featured-streetwear.jpg"><%= trCat("Streetwear") %></button>
-              <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-sample-img="/images/featured-minimalist.jpg"><%= trCat("Minimalist") %></button>
-            </div>
-          </div>
-
-          <div id="postImagePreviewWrap" class="<%= fd.imageUrl ? '' : 'd-none' %> position-relative">
-            <img
-              id="postImagePreview"
-              src="<%= fd.imageUrl || '' %>"
-              alt="Post cover preview"
-              referrerpolicy="no-referrer"
-              class="studio-cover-preview-img"
-            />
-            <div class="studio-cover-overlay-actions">
-              <label for="postImageFile" class="btn btn-light btn-sm rounded-pill shadow-sm px-3" style="cursor: pointer;">
-                <i class="bi bi-arrow-repeat me-1"></i>Replace
-              </label>
-              <button type="button" class="btn btn-dark btn-sm rounded-pill shadow-sm px-3" id="studioRemoveCoverBtn">
-                <i class="bi bi-trash3 me-1"></i>Remove
-              </button>
-            </div>
-          </div>
-          <input type="file" id="postImageFile" accept="image/*" class="d-none" data-post-image-file />
-        </div>
-
         <!-- Inline Editorial Title (Rich Text Editable) -->
         <label for="title" class="visually-hidden"><%= tr("posts.titleLabel", "Post Title") %></label>
         <div
@@ -448,7 +407,7 @@
             role="textbox"
             aria-multiline="true"
             aria-label="<%= tr('posts.storyLabel', 'Post content') %>"
-            data-placeholder="Start writing your fashion story, or click &amp; drag blocks from the Elements panel..."
+            data-placeholder="Start writing your post, or click &amp; drag blocks from the Elements panel..."
           ></div>
 
           <!-- Hidden synced textarea submitted to POST /posts or /posts/edit/:id -->
@@ -491,11 +450,11 @@
         <!-- Category -->
         <div class="mb-3">
           <label for="category" class="form-label small fw-semibold text-dark">
-            <%= tr("posts.categoryLabel", "Fashion Category") %> <span class="text-danger">*</span>
+            <%= tr("posts.categoryLabel", "Category") %> <span class="text-danger">*</span>
           </label>
           <select id="category" name="category" class="form-select form-select-sm rounded-3" required>
             <option value="" disabled <%= !fd.category ? 'selected' : '' %>>
-              <%= tr("posts.selectCategory", "Select a fashion category") %>
+              <%= tr("posts.selectCategory", "Select a category") %>
             </option>
             <% (typeof fashionCategories !== 'undefined' ? fashionCategories : []).forEach((cat) => { %>
               <option value="<%= cat %>" <%= fd.category === cat ? 'selected' : '' %>>
@@ -573,20 +532,45 @@
           </div>
         </div>
 
-        <!-- Cover Image URL -->
+        <!-- Cover Image (Upload or URL) -->
         <div class="mb-2">
-          <label for="imageUrl" class="form-label small fw-semibold text-dark">
-            <%= tr("posts.coverUrlLabel", "Cover Image URL") %>
-          </label>
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <label for="imageUrl" class="form-label small fw-semibold text-dark mb-0">
+              <%= tr("posts.coverUrlLabel", "Cover Image") %>
+            </label>
+            <label for="postImageFile" class="btn btn-outline-brand-rose btn-sm rounded-pill px-2 py-0" style="font-size: 0.72rem; cursor: pointer;">
+              <i class="bi bi-upload me-1"></i><%= tr("posts.uploadPhoto", "Upload") %>
+            </label>
+          </div>
+          <input type="file" id="postImageFile" accept="image/*" class="d-none" data-post-image-file />
           <input
             type="text"
             id="imageUrl"
             name="imageUrl"
             value="<%= fd.imageUrl || '' %>"
             class="form-control form-control-sm rounded-3"
-            placeholder="https://images.unsplash.com/..."
+            placeholder="Paste image URL (https://...)"
             data-post-image-input
           />
+          <div id="postImagePreviewWrap" class="<%= fd.imageUrl ? '' : 'd-none' %> position-relative mt-2">
+            <img
+              id="postImagePreview"
+              src="<%= fd.imageUrl || '' %>"
+              alt="Post cover preview"
+              referrerpolicy="no-referrer"
+              class="w-100 rounded-3 object-fit-cover"
+              style="height: 110px;"
+            />
+            <button
+              type="button"
+              class="btn btn-dark btn-sm rounded-pill position-absolute top-0 end-0 m-1 px-2 py-0"
+              style="font-size: 0.72rem;"
+              id="studioRemoveCoverBtn"
+              title="Remove cover image"
+            >
+              <i class="bi bi-trash3 me-1"></i>Remove
+            </button>
+          </div>
           <div id="postImageError" class="text-danger small mt-1 d-none" style="font-size: 0.75rem;"></div>
         </div>
       </div>

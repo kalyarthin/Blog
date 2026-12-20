@@ -358,6 +358,7 @@ test("OAuth HTTP routes handle unconfigured & configured flows safely", async (t
         GOOGLE_CLIENT_SECRET: "test-google-client-secret",
         FACEBOOK_APP_ID: "test-fb-app-id",
         FACEBOOK_APP_SECRET: "test-fb-app-secret",
+        OAUTH_CALLBACK_BASE_URL: "",
       },
       port2,
       adminPort2,

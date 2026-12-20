@@ -48,6 +48,16 @@
     backdrop.addEventListener("click", () => setSidebarOpen(false));
   }
 
+  // Auto-submit admin filter/sort toolbars when dropdowns or checkboxes change
+  document
+    .querySelectorAll("form.adm-filter-bar select, form.adm-filter-bar input[type='checkbox']")
+    .forEach((control) => {
+      control.addEventListener("change", () => {
+        const form = control.closest("form.adm-filter-bar");
+        if (form) form.submit();
+      });
+    });
+
   // Dismissable alerts
   document.querySelectorAll("[data-adm-dismiss-alert]").forEach((btn) => {
     btn.addEventListener("click", () => {

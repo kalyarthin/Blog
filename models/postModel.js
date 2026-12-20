@@ -115,12 +115,63 @@ export async function findCategoryCounts(viewerId = null) {
 }
 
 export async function findFeaturedPosts(limit = 3) {
-  return prisma.post.findMany({
-    where: { visibility: "PUBLIC" },
-    take: limit,
-    include: POST_INCLUDE,
-    orderBy: [{ likes: { _count: "desc" } }, { createdAt: "desc" }],
-  });
+  const picked = [];
+  const pickedIds = [];
+  const usedCategories = new Set();
+
+  const pickOne = async (whereExtra) => {
+    const post = await prisma.post.findFirst({
+      where: {
+        visibility: "PUBLIC",
+        ...(pickedIds.length > 0 ? { id: { notIn: pickedIds } } : {}),
+        ...whereExtra,
+      },
+      include: POST_INCLUDE,
+      orderBy: [{ likes: { _count: "desc" } }, { createdAt: "desc" }],
+    });
+    if (post) {
+      picked.push(post);
+      pickedIds.push(post.id);
+      usedCategories.add(post.category.toLowerCase());
+    }
+  };
+
+  // 1. Feature post #246 first if public, otherwise top Technology post
+  await pickOne({ id: 246 });
+  if (picked.length === 0) {
+    await pickOne({ category: { equals: "Technology", mode: "insensitive" } });
+  }
+
+  // 2. Feature a Luxury post (excluding already-picked IDs)
+  if (picked.length < limit) {
+    await pickOne({ category: { equals: "Luxury", mode: "insensitive" } });
+  }
+
+  // 3. Feature a post from a third distinct category (preferring newer non-default categories first)
+  if (picked.length < limit) {
+    await pickOne({
+      category: {
+        notIn: [...FASHION_CATEGORIES, "Technology"],
+      },
+    });
+  }
+
+  // Fill any remaining slots with distinct categories first, then top public posts
+  while (picked.length < limit) {
+    const beforeCount = picked.length;
+    const excludedCats = [...usedCategories];
+    if (excludedCats.length > 0) {
+      await pickOne({
+        NOT: excludedCats.map((c) => ({ category: { equals: c, mode: "insensitive" } })),
+      });
+    }
+    if (picked.length === beforeCount) {
+      await pickOne({});
+      if (picked.length === beforeCount) break;
+    }
+  }
+
+  return picked;
 }
 
 export async function findRecentPosts(limit = 4) {
@@ -527,6 +578,30 @@ export async function findSavedPostsByUser(userId) {
   }));
 }
 
+const REPOST_CATEGORY_FALLBACKS = {
+  Luxury: "/images/featured-luxury.jpg",
+  "Haute Couture": "/images/featured-luxury.jpg",
+  Accessories: "/images/featured-luxury.jpg",
+  Streetwear: "/images/featured-streetwear.jpg",
+  Runway: "/images/featured-streetwear.jpg",
+  Minimalist: "/images/featured-minimalist.jpg",
+  Vintage: "/images/featured-minimalist.jpg",
+  Sustainable: "/images/featured-minimalist.jpg",
+};
+
+function resolveRepostImageUrl(original) {
+  if (typeof original.imageUrl === "string" && original.imageUrl.trim()) {
+    return original.imageUrl.trim();
+  }
+  if (typeof original.content === "string") {
+    const inlineImgMatch = original.content.match(/<img[^>]+src=["']([^"']+)["']/i);
+    if (inlineImgMatch && inlineImgMatch[1]) {
+      return inlineImgMatch[1].trim();
+    }
+  }
+  return REPOST_CATEGORY_FALLBACKS[original.category] || "/images/blog-hero-editorial.jpg";
+}
+
 export async function repostStoryById(postId, userId) {
   const original = await prisma.post.findUnique({
     where: { id: postId },
@@ -549,7 +624,7 @@ export async function repostStoryById(postId, userId) {
       category: original.category,
       tags: original.tags,
       readTime: original.readTime,
-      imageUrl: original.imageUrl,
+      imageUrl: resolveRepostImageUrl(original),
       visibility: "PUBLIC",
       authorId: userId,
     },
@@ -567,7 +642,10 @@ export async function repostStoryById(postId, userId) {
     });
   }
 
-  return created;
+  return Object.assign(created, {
+    originalAuthorId: original.authorId,
+    originalAuthorName: authorName,
+  });
 }
 
 export async function reportPostById(postId, reporterId) {

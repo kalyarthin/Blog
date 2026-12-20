@@ -28,21 +28,21 @@ function resolveFeaturedCover(category, index) {
 
 const FEATURED_FALLBACK_CARDS = [
   {
-    category: "Luxury",
-    title: "Timeless Cashmere & Tailored Silhouettes",
-    excerpt: "Curated luxury wardrobe pieces built for quiet elegance across every season.",
-    coverImage: "/images/featured-luxury.jpg",
-  },
-  {
-    category: "Streetwear",
-    title: "Modern Layering for Everyday City Style",
-    excerpt: "Effortless silhouettes, relaxed tailoring, and bold accessories from street style.",
+    category: "Technology",
+    title: "Building Practical Tools & Modern Workflows",
+    excerpt: "Ideas, engineering notes, and thoughtful perspectives from everyday builders.",
     coverImage: "/images/featured-streetwear.jpg",
   },
   {
+    category: "Luxury",
+    title: "Timeless Craftsmanship & Quiet Design",
+    excerpt: "Curated design, architecture, and heirloom pieces built to last across seasons.",
+    coverImage: "/images/featured-luxury.jpg",
+  },
+  {
     category: "Minimalist",
-    title: "Building a Capsule Wardrobe with Blush & Neutrals",
-    excerpt: "Fewer pieces, softer palettes, and intentional textures that pair effortlessly.",
+    title: "Intentional Living & Creative Routines",
+    excerpt: "Fewer distractions, clearer habits, and stories across lifestyle and culture.",
     coverImage: "/images/featured-minimalist.jpg",
   },
 ];

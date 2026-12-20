@@ -409,27 +409,11 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   // Universal "Are you sure? -> Sure -> Successful!" Confirmation Modal
-  const HIDDEN_POSTS_KEY = "blog_hidden_posts_v1";
-  const getHiddenPostIds = () => {
-    try {
-      const raw = window.sessionStorage.getItem(HIDDEN_POSTS_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  };
-  const hidePostCardsById = (postId) => {
-    document.querySelectorAll(`[data-post-card="${postId}"]`).forEach((card) => {
-      const colWrapper = card.parentElement;
-      if (colWrapper && colWrapper.className.includes("col-")) {
-        colWrapper.classList.add("d-none");
-      } else {
-        card.classList.add("d-none");
-      }
-    });
-  };
-  getHiddenPostIds().forEach(hidePostCardsById);
+  try {
+    window.sessionStorage.removeItem("blog_hidden_posts_v1");
+  } catch {
+    // Ignore storage errors
+  }
 
   const confirmModalEl = document.getElementById("confirmDeleteModal");
   const confirmMsgEl = document.getElementById("confirmDeleteMessage");
@@ -456,27 +440,6 @@ document.addEventListener("DOMContentLoaded", () => {
           confirmModal.show();
         });
       });
-
-    document.querySelectorAll("[data-hide-post-btn]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const postId = btn.dataset.hidePostBtn;
-        if (!postId) return;
-        pendingConfirmCallback = () => {
-          const next = [...new Set([...getHiddenPostIds(), String(postId)])];
-          try {
-            window.sessionStorage.setItem(HIDDEN_POSTS_KEY, JSON.stringify(next));
-          } catch {
-            // Ignore storage errors
-          }
-          hidePostCardsById(postId);
-          showClientSuccess("Successful! Post removed from your view.");
-        };
-        if (confirmMsgEl) {
-          confirmMsgEl.textContent = "Are you sure you want to remove this post from your view?";
-        }
-        confirmModal.show();
-      });
-    });
 
     if (confirmSubmitBtn) {
       confirmSubmitBtn.addEventListener("click", () => {
@@ -795,10 +758,15 @@ document.addEventListener("DOMContentLoaded", () => {
     return ok;
   };
 
+  const getShareBaseOrigin = () => {
+    const metaUrl = document.querySelector('meta[name="public-base-url"]')?.getAttribute("content")?.trim();
+    return (metaUrl ? metaUrl.replace(/\/+$/, "") : "") || window.location.origin;
+  };
+
   const toAbsoluteUrl = (value) => {
     if (!value) return "";
     if (/^(https?:|data:|blob:)/i.test(value)) return value;
-    return `${window.location.origin}${value.startsWith("/") ? "" : "/"}${value}`;
+    return `${getShareBaseOrigin()}${value.startsWith("/") ? "" : "/"}${value}`;
   };
 
   const buildDefaultPostText = (title, excerpt) => {
@@ -814,7 +782,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const encodedUrl = encodeURIComponent(postUrl);
     const encodedText = encodeURIComponent(postText);
     return {
-      facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedText}`,
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
       x: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
       threads: `https://www.threads.net/intent/post?text=${encodedText}`,
       linkedin: `https://www.linkedin.com/feed/?shareActive=true&text=${encodedText}`,
@@ -839,7 +807,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const title = (btn.dataset.shareTitle || document.title).trim();
     const excerpt = (btn.dataset.shareExcerpt || "").trim();
 
-    shareState.url = `${window.location.origin}${relUrl}`;
+    const baseOrigin = getShareBaseOrigin();
+    shareState.url = `${baseOrigin}${relUrl}`;
     shareState.title = title;
     shareState.text = buildDefaultPostText(title, excerpt);
     shareState.image = toAbsoluteUrl(btn.dataset.shareImage || "");
@@ -848,7 +817,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (sharePreviewExcerpt) sharePreviewExcerpt.textContent = excerpt;
     if (sharePreviewAuthor) sharePreviewAuthor.textContent = btn.dataset.shareAuthor || "";
     if (sharePreviewAvatar) sharePreviewAvatar.src = btn.dataset.shareAvatar || "/images/avatar-3.jpg";
-    if (sharePreviewDomain) sharePreviewDomain.textContent = window.location.host;
+    if (sharePreviewDomain) {
+      try {
+        sharePreviewDomain.textContent = new URL(baseOrigin).host;
+      } catch {
+        sharePreviewDomain.textContent = window.location.host;
+      }
+    }
     if (sharePreviewImg) {
       if (shareState.image) {
         sharePreviewImg.src = shareState.image;
