@@ -26,7 +26,7 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
           <div>
             <h1 class="editorial-serif h2 fw-bold text-dark mb-1">
-              <%= selectedCategory ? `${trCat(selectedCategory)} ${tr("posts.fashionSuffix", "Fashion")}` : tr("posts.latestTitle", "Latest Fashion Posts") %>
+              <%= selectedCategory ? `${trCat(selectedCategory)} ${tr("posts.fashionSuffix", "Posts")}` : tr("posts.latestTitle", "Latest Posts") %>
             </h1>
             <p class="small text-secondary mb-0">
               <% if (searchQ) { %>
@@ -47,7 +47,7 @@
             href="/posts<%= searchQ ? `?q=${encodeURIComponent(searchQ)}` : '' %>"
             class="btn btn-sm rounded-pill px-3 <%= !selectedCategory ? 'btn-brand-rose' : 'btn-light text-dark' %>"
           >
-            <%= tr("nav.allFashion", "All Fashion") %><%= totalCategoryPosts > 0 ? ` (${totalCategoryPosts})` : '' %>
+            <%= tr("nav.allFashion", "All Posts") %><%= totalCategoryPosts > 0 ? ` (${totalCategoryPosts})` : '' %>
           </a>
           <% categoriesList.forEach((cat) => {
             const isSelected = selectedCategory.toLowerCase() === cat.toLowerCase();
@@ -76,7 +76,7 @@
                 </h2>
               </div>
               <p class="small text-secondary mb-3 pb-2 editorial-divider-bottom" style="font-size: 0.76rem;">
-                <%= tr("trending.subtitle", "Live engagement across fashion categories") %>
+                <%= tr("trending.subtitle", "Live engagement across all categories") %>
               </p>
 
               <% if (trendingList.length === 0) { %>
@@ -122,7 +122,7 @@
               <%= tr("posts.emptyTitle", "No posts in") %> <%= selectedCategory ? trCat(selectedCategory) : tr("posts.emptyFallback", "this selection") %> <%= tr("posts.emptyYet", "yet") %>
             </h2>
             <p class="small text-secondary mb-4">
-              <%= tr("posts.emptySubtitle", "Be the first writer to publish a fashion post in this category.") %>
+              <%= tr("posts.emptySubtitle", "Be the first writer to publish a post in this category.") %>
             </p>
             <div class="d-flex justify-content-center gap-2">
               <a href="/posts/new" class="btn btn-brand-rose rounded-pill px-4 py-2 fw-semibold">
@@ -180,13 +180,15 @@
                       </a>
                     </h2>
 
-                    <% if (post.subtitle) { %>
-                      <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
-                    <% } %>
+                    <a href="/posts/<%= post.id %>" class="text-decoration-none d-block">
+                      <% if (post.subtitle) { %>
+                        <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
+                      <% } %>
 
-                    <p class="text-secondary small mb-3 post-card-excerpt">
-                      <%= typeof stripHtml === 'function' ? stripHtml(post.content) : post.content %>
-                    </p>
+                      <p class="text-secondary small mb-3 post-card-excerpt">
+                        <%= typeof stripHtml === 'function' ? stripHtml(post.content) : post.content %>
+                      </p>
+                    </a>
 
                     <% const postTags = typeof parseTagList === 'function' ? parseTagList(post.tags) : []; %>
                     <% if (postTags.length > 0) { %>

@@ -620,25 +620,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const EDITORIAL_TEMPLATES = {
     runway:
-      '<p class="ed-dropcap">As the doors closed inside the historic salon, the collection opened with a masterclass in quiet tailoring and fluid movement.</p>' +
-      "<h2>Key Silhouettes &amp; Palette</h2>" +
-      "<p>From softened shoulders to elongated coats, the palette moved effortlessly through bone, espresso, and deep burgundy.</p>" +
-      '<blockquote class="ed-quote">“We wanted every garment to feel lived-in from the very first wear.”</blockquote>' +
-      '<div class="ed-callout"><div class="ed-callout-title">Front-Row Verdict</div><div class="ed-callout-body">Standout craftsmanship in outerwear and knitwear makes this one of the most wearable collections of the week.</div></div><p><br></p>',
+      '<p class="ed-dropcap">Every memorable story begins with a clear perspective and a strong opening scene that draws the reader in.</p>' +
+      "<h2>Key Highlights &amp; Context</h2>" +
+      "<p>Break down the main ideas, real-world examples, and what makes this topic worth exploring right now.</p>" +
+      '<blockquote class="ed-quote">“Great writing turns everyday observations into lasting insights.”</blockquote>' +
+      '<div class="ed-callout"><div class="ed-callout-title">Key Takeaway</div><div class="ed-callout-body">Summarize the most actionable idea your readers can apply right away.</div></div><p><br></p>',
     lookbook:
-      '<p class="ed-lead">Captured between shows: how editors and stylists are layering monochrome textures this season.</p>' +
-      '<div class="ed-grid-2"><div class="ed-grid-col"><h4>Morning Coffee Run</h4><p>Oversized trench, vintage denim, and sleek leather loafers.</p></div><div class="ed-grid-col"><h4>Gallery Opening</h4><p>Column midi skirt, fine-gauge turtleneck, and mini top-handle bag.</p></div></div>' +
-      '<div class="ed-tip"><strong>Styling Tip:</strong> Keep your color palette to two neutrals and let texture—suede, wool, silk—create the contrast.</div>' +
-      '<div class="ed-btn-wrap"><a href="/posts?category=Streetwear" class="ed-btn">Browse More Street Style →</a></div><p><br></p>',
+      '<p class="ed-lead">A side-by-side look at two different approaches, tools, or perspectives on this topic.</p>' +
+      '<div class="ed-grid-2"><div class="ed-grid-col"><h4>Option A: Fundamentals</h4><p>Core strengths, everyday use cases, and why it works reliably.</p></div><div class="ed-grid-col"><h4>Option B: Next-Level</h4><p>Where the second approach shines and when it is worth the extra effort.</p></div></div>' +
+      '<div class="ed-tip"><strong>Pro Tip:</strong> Start simple, measure what works for you, and iterate from there.</div>' +
+      '<div class="ed-btn-wrap"><a href="/posts" class="ed-btn">Explore More Posts →</a></div><p><br></p>',
     capsule:
-      "<h2>The 5-Piece Essential Checklist</h2>" +
-      "<ul><li>Double-faced wool coat in camel or espresso</li><li>Crisp oversized cotton poplin shirt</li><li>High-rise tailored trousers</li><li>Fine merino crew-neck knit</li><li>Classic leather ankle boots</li></ul>" +
-      '<details class="ed-accordion" open><summary>Garment Care &amp; Longevity</summary><p>Air out wool garments between wears and use a cedar brush to keep fibers fresh without over-washing.</p></details><p><br></p>',
+      "<h2>5-Step Essential Checklist</h2>" +
+      "<ul><li>Define the core goal or question</li><li>Gather reliable references and notes</li><li>Draft a clear, scannable outline</li><li>Review for clarity and real examples</li><li>Publish and invite reader feedback</li></ul>" +
+      '<details class="ed-accordion" open><summary>Frequently Asked Questions</summary><p>Expand this section with practical answers, troubleshooting notes, or helpful resources.</p></details><p><br></p>',
     spotlight:
-      '<p class="ed-dropcap">Inside a sunlit studio, the independent label is rewriting the rules of slow luxury—one small-batch release at a time.</p>' +
+      '<p class="ed-dropcap">Behind every compelling project or creative journey is a story of curiosity, persistence, and lessons learned along the way.</p>' +
       "<h3>On Inspiration &amp; Process</h3>" +
-      "<p><strong>Q: Where did this collection begin?</strong><br>It started with archival workwear jackets and the idea of translating that durability into eveningwear.</p>" +
-      '<blockquote class="ed-quote">“When you respect the fabric, the silhouette reveals itself.”</blockquote><p><br></p>',
+      "<p><strong>Q: How did this idea get started?</strong><br>It began as a small experiment to solve an everyday problem and grew through consistent iteration.</p>" +
+      '<blockquote class="ed-quote">“Start with what matters most to your readers, and refine the details as you go.”</blockquote><p><br></p>',
   };
 
   // Image Modal Logic
@@ -1138,9 +1138,6 @@ document.addEventListener("DOMContentLoaded", () => {
     imageUrlInput.addEventListener("input", syncCoverZoneState);
     const observer = new MutationObserver(syncCoverZoneState);
     observer.observe(imageUrlInput, { attributes: true });
-    document.querySelectorAll("[data-sample-img]").forEach((btn) => {
-      btn.addEventListener("click", () => setTimeout(syncCoverZoneState, 20));
-    });
     document.querySelector("[data-post-image-file]")?.addEventListener("change", () => {
       setTimeout(syncCoverZoneState, 250);
     });
@@ -1323,7 +1320,7 @@ document.addEventListener("DOMContentLoaded", () => {
           validationText.textContent = !titleOk
             ? "Please enter a headline for your post."
             : !catOk
-              ? "Please select a Fashion Category in the right Settings panel."
+              ? "Please select a Category in the right Settings panel."
               : "Please write your post content before publishing.";
           validationAlert.classList.remove("d-none");
         }

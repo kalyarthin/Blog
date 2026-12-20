@@ -24,13 +24,13 @@
       <input type="hidden" name="returnTo" value="<%= currentReturnUrl %>" />
       <div class="row g-2 align-items-end">
         <div class="col-12 col-md-8 col-lg-9">
-          <label for="newCategoryName" class="form-label small fw-semibold mb-1">New Fashion Category</label>
+          <label for="newCategoryName" class="form-label small fw-semibold mb-1">New Category</label>
           <input
             type="text"
             id="newCategoryName"
             name="name"
             class="adm-input"
-            placeholder="e.g. Avant-Garde, Resort Wear, Knitwear..."
+            placeholder="e.g. Technology, Travel, Lifestyle, Art..."
             minlength="2"
             maxlength="40"
             required
@@ -64,7 +64,7 @@
           <select id="adminCategorySort" name="sort" class="adm-select">
             <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
             <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
-            <option value="most_posts" <%= filters.sort === 'most_posts' ? 'selected' : '' %>>Most Stories</option>
+            <option value="most_posts" <%= filters.sort === 'most_posts' ? 'selected' : '' %>>Most Posts</option>
             <option value="title_asc" <%= filters.sort === 'title_asc' ? 'selected' : '' %>>Name (A → Z)</option>
             <option value="title_desc" <%= filters.sort === 'title_desc' ? 'selected' : '' %>>Name (Z → A)</option>
           </select>
@@ -102,7 +102,7 @@
                 </a>
               </th>
               <th scope="col">Slug</th>
-              <th scope="col">Stories</th>
+              <th scope="col">Posts</th>
               <th scope="col">Created</th>
               <th scope="col" class="text-end">Actions</th>
             </tr>
@@ -118,10 +118,10 @@
                   <a
                     href="<%= basePath %>/posts?category=<%= encodeURIComponent(cat.name) %>"
                     class="adm-pill <%= cat.postCount > 0 ? 'is-neutral' : 'is-warning' %> text-decoration-none"
-                    title="View stories in <%= cat.name %>"
+                    title="View posts in <%= cat.name %>"
                   >
                     <span class="adm-num"><%= cat.postCount %></span>
-                    <span><%= cat.postCount === 1 ? 'story' : 'stories' %></span>
+                    <span><%= cat.postCount === 1 ? 'post' : 'posts' %></span>
                   </a>
                 </td>
                 <td class="adm-mono" style="font-size: 0.78rem; color: var(--adm-text-muted);">
@@ -165,7 +165,7 @@
                       <button
                         type="submit"
                         class="adm-btn adm-btn-outline-danger"
-                        <%= cat.postCount > 0 ? 'disabled aria-disabled="true" title="Cannot delete a category that still has stories"' : '' %>
+                        <%= cat.postCount > 0 ? 'disabled aria-disabled="true" title="Cannot delete a category that still has posts"' : '' %>
                       >
                         <i class="bi bi-trash" aria-hidden="true"></i>
                         <span class="visually-hidden">Delete category <%= cat.name %></span>

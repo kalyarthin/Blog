@@ -254,7 +254,7 @@ export async function deleteCategoryAsAdmin(categoryId) {
       reason: "IN_USE",
       postCount,
       category: existing,
-      message: `Cannot delete "${existing.name}" because ${postCount} story(ies) still use it.`,
+      message: `Cannot delete "${existing.name}" because ${postCount} post(s) still use it.`,
     };
   }
 

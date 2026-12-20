@@ -92,13 +92,15 @@
                       </a>
                     </h2>
 
-                    <% if (post.subtitle) { %>
-                      <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
-                    <% } %>
+                    <a href="/posts/<%= post.id %>" class="text-decoration-none d-block">
+                      <% if (post.subtitle) { %>
+                        <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
+                      <% } %>
 
-                    <p class="text-secondary small mb-3 post-card-excerpt">
-                      <%= typeof stripHtml === 'function' ? stripHtml(post.content) : post.content %>
-                    </p>
+                      <p class="text-secondary small mb-3 post-card-excerpt">
+                        <%= typeof stripHtml === 'function' ? stripHtml(post.content) : post.content %>
+                      </p>
+                    </a>
 
                     <% const postTags = typeof parseTagList === 'function' ? parseTagList(post.tags) : []; %>
                     <% if (postTags.length > 0) { %>

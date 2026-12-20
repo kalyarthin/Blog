@@ -22,7 +22,7 @@
             name="q"
             value="<%= filters.q || '' %>"
             class="adm-input"
-            placeholder="Search comment text, author, or story title..."
+            placeholder="Search comment text, author, or post title..."
           />
         </div>
         <div class="col-6 col-md-2">
@@ -30,8 +30,8 @@
           <select id="adminCommentSort" name="sort" class="adm-select">
             <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
             <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
-            <option value="title_asc" <%= filters.sort === 'title_asc' ? 'selected' : '' %>>Story Title (A → Z)</option>
-            <option value="title_desc" <%= filters.sort === 'title_desc' ? 'selected' : '' %>>Story Title (Z → A)</option>
+            <option value="title_asc" <%= filters.sort === 'title_asc' ? 'selected' : '' %>>Post Title (A → Z)</option>
+            <option value="title_desc" <%= filters.sort === 'title_desc' ? 'selected' : '' %>>Post Title (Z → A)</option>
           </select>
         </div>
         <div class="col-6 col-md-2">
@@ -84,7 +84,7 @@
                     </span>
                   </div>
                   <div class="small" style="color: var(--adm-text-muted);">
-                    Story: <strong style="color: var(--adm-text-secondary);"><%= comment.post.title %></strong>
+                    Post: <strong style="color: var(--adm-text-secondary);"><%= comment.post.title %></strong>
                   </div>
                 </div>
               </div>

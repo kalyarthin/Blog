@@ -1,13 +1,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+    <meta name="public-base-url" content="<%= typeof publicBaseUrl === 'string' ? publicBaseUrl : '' %>" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <%
       const rawDocTitle = typeof pageTitle !== "undefined" && pageTitle ? pageTitle : (typeof title !== "undefined" && title ? `${title} · BLOG` : "BLOG");
       const cleanDocTitle = typeof stripHtml === "function" ? stripHtml(rawDocTitle) : rawDocTitle;
       const meta = typeof shareMeta === "object" && shareMeta ? shareMeta : {};
       const ogTitle = meta.title || cleanDocTitle || "BLOG";
-      const ogDescription = meta.description || "A calm editorial home for luxury edits, street style notes, and independent fashion voices.";
+      const ogDescription = meta.description || "An open editorial home for stories, ideas, and independent voices across every topic.";
       const ogImage = meta.image || (typeof defaultShareImage === "string" ? defaultShareImage : "");
       const ogUrl = meta.url || (typeof currentAbsoluteUrl === "string" ? currentAbsoluteUrl : "");
       const ogType = meta.type || "website";

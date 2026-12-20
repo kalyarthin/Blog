@@ -74,7 +74,7 @@ async function validatePostPayload(body) {
   if (!plainTitle || !plainContent || !validCategories.includes(category)) {
     return {
       ok: false,
-      error: "Please enter a title, select a fashion category, and write your post content.",
+      error: "Please enter a title, select a category, and write your post content.",
       formData,
     };
   }
@@ -109,7 +109,7 @@ export async function listPosts(req, res) {
     ]);
     const posts = await attachPostInteractionState(rawPosts, viewerId);
     return res.render("posts/list", {
-      title: category ? `${category} Fashion Posts` : "Read Posts",
+      title: category ? `${category} Posts` : "Read Posts",
       posts,
       trendingPosts,
       fashionCategories,
@@ -461,14 +461,33 @@ export async function repostPost(req, res) {
     const reposted = await repostStoryById(postId, req.session.userId);
     if (!reposted) {
       req.session.authError = "Unable to repost this post.";
-      return res.redirect(resolveBackPath(req, "/posts"));
+      return req.session.save(() => res.redirect(resolveBackPath(req, "/posts")));
     }
-    req.session.status = `Successful! Reposted "${reposted.title}" to your profile.`;
-    return res.redirect(resolveBackPath(req, `/profile/${req.session.userId}`));
+    const reqMeta = extractRequestMeta(req);
+    const actorLabel = reqMeta.actorName || "Member";
+    const origAuthorLabel = reposted.originalAuthorName || "Writer";
+    const cleanTitle = stripHtmlToText(reposted.title);
+    void recordActivityLog({
+      ...reqMeta,
+      targetUserId: reposted.originalAuthorId || req.session.userId,
+      action: "POST_REPOST",
+      entityType: "POST",
+      entityId: reposted.id,
+      summary: `${actorLabel} reposted ${origAuthorLabel}'s post "${cleanTitle}".`,
+      metadata: {
+        repostedFromId: postId,
+        originalAuthorId: reposted.originalAuthorId,
+        originalAuthorName: origAuthorLabel,
+      },
+    });
+    req.session.status = `Successful! Reposted "${cleanTitle}" to your profile.`;
+    return req.session.save(() =>
+      res.redirect(resolveBackPath(req, `/profile/${req.session.userId}`)),
+    );
   } catch (error) {
     console.error("Error reposting story:", error);
     req.session.authError = "Unable to repost right now.";
-    return res.redirect(resolveBackPath(req, "/posts"));
+    return req.session.save(() => res.redirect(resolveBackPath(req, "/posts")));
   }
 }
 

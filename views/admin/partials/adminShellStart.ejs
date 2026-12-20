@@ -6,8 +6,8 @@
   const adminAvatar = typeof avatarUrl === "string" && avatarUrl ? avatarUrl : "/images/avatar-3.jpg";
   const sectionTitles = {
     overview: { title: "Overview", sub: "Real-time editorial telemetry & community health" },
-    reports: { title: "Moderation Queue", sub: "Triage flagged stories and dismiss or action reports" },
-    posts: { title: "Stories & Posts", sub: "Manage story visibility, categories, and moderation" },
+    reports: { title: "Moderation Queue", sub: "Triage flagged posts and dismiss or action reports" },
+    posts: { title: "Posts", sub: "Manage post visibility, categories, and moderation" },
     categories: { title: "Categories", sub: "Create, rename, and organize editorial fashion categories" },
     comments: { title: "Comments", sub: "Review and moderate community discussions" },
     users: { title: "Members & Roles", sub: "Manage accounts, admin privileges, and guardrails" },
@@ -17,7 +17,7 @@
   const navItems = [
     { key: "overview", href: basePath, icon: "bi-grid-1x2-fill", label: "Overview" },
     { key: "reports", href: `${basePath}/reports`, icon: "bi-shield-exclamation", label: "Moderation Queue", badge: reportsBadge },
-    { key: "posts", href: `${basePath}/posts`, icon: "bi-journal-richtext", label: "Stories" },
+    { key: "posts", href: `${basePath}/posts`, icon: "bi-journal-richtext", label: "Posts" },
     { key: "categories", href: `${basePath}/categories`, icon: "bi-tags-fill", label: "Categories" },
     { key: "comments", href: `${basePath}/comments`, icon: "bi-chat-square-text", label: "Comments" },
     { key: "users", href: `${basePath}/users`, icon: "bi-people-fill", label: "Members" },

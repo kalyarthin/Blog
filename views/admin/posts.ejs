@@ -26,7 +26,7 @@
     <form action="<%= basePath %>/posts" method="GET" class="adm-card adm-filter-bar">
       <div class="row g-2 align-items-center">
         <div class="col-md-2">
-          <label for="adminPostSearch" class="visually-hidden">Search stories</label>
+          <label for="adminPostSearch" class="visually-hidden">Search posts</label>
           <input
             type="text"
             id="adminPostSearch"
@@ -54,7 +54,7 @@
           </select>
         </div>
         <div class="col-6 col-md-2">
-          <label for="adminPostSort" class="visually-hidden">Sort stories</label>
+          <label for="adminPostSort" class="visually-hidden">Sort posts</label>
           <select id="adminPostSort" name="sort" class="adm-select">
             <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
             <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest</option>
@@ -93,7 +93,7 @@
     <% if (posts.length === 0) { %>
       <div class="adm-card p-5 text-center">
         <i class="bi bi-journal-x fs-2 d-block mb-2" style="color: var(--adm-text-muted);" aria-hidden="true"></i>
-        <p class="small mb-3" style="color: var(--adm-text-muted);">No stories match the selected filters.</p>
+        <p class="small mb-3" style="color: var(--adm-text-muted);">No posts match the selected filters.</p>
         <a href="<%= basePath %>/posts" class="adm-btn adm-btn-ghost">Reset Filters</a>
       </div>
     <% } else { %>
@@ -103,7 +103,7 @@
             <tr>
               <th scope="col">
                 <a href="<%= basePath %>/posts?<%= titleSortParams.toString() %>" class="text-decoration-none d-inline-flex align-items-center gap-1" style="color: inherit;">
-                  <span>Story</span>
+                  <span>Post</span>
                   <i class="bi <%= filters.sort === 'title_asc' ? 'bi-sort-alpha-down' : (filters.sort === 'title_desc' ? 'bi-sort-alpha-up' : 'bi-arrow-down-up') %>" aria-hidden="true"></i>
                 </a>
               </th>
@@ -123,6 +123,14 @@
               <tr>
                 <td style="max-width: 280px;">
                   <div class="fw-semibold text-truncate"><%= post.title %></div>
+                  <% if (post.subtitle) { %>
+                    <div class="small text-truncate" style="color: var(--adm-accent); font-size: 0.76rem;">
+                      <% if (post.subtitle.includes("Reposted from")) { %>
+                        <i class="bi bi-repeat me-1" aria-hidden="true"></i>
+                      <% } %>
+                      <%= post.subtitle %>
+                    </div>
+                  <% } %>
                   <div class="adm-mono" style="font-size: 0.74rem; color: var(--adm-text-muted);">
                     <%= new Date(post.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) %>
                   </div>
@@ -170,7 +178,7 @@
                       class="m-0"
                       data-adm-confirm
                       data-confirm-danger="true"
-                      data-confirm-title="Delete Story"
+                      data-confirm-title="Delete Post"
                       data-confirm-message="Permanently delete &quot;<%= post.title %>&quot;?"
                     >
                       <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />

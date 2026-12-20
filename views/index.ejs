@@ -24,10 +24,10 @@
           <div class="d-flex flex-column-reverse flex-lg-row align-items-center justify-content-between gap-5">
             <div class="hero-copy-col">
               <h1 class="editorial-serif fs-2 fw-bold text-dark mb-2 lh-sm">
-                <%= tr("home.heroTitle", "Read fashion. Write your style.") %>
+                <%= tr("home.heroTitle", "Read freely. Write your story.") %>
               </h1>
               <p class="text-secondary mb-3 small fs-6">
-                <%= tr("home.heroSubtitle", "Explore luxury edits, streetwear trends, and runway notes—or share your own fashion post in minutes.") %>
+                <%= tr("home.heroSubtitle", "Explore thoughtful stories, ideas, and perspectives across every topic—or publish your own post in minutes.") %>
               </p>
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <a
@@ -47,8 +47,8 @@
 
             <div class="hero-image-col text-center">
               <img
-                src="/images/fashion-hero.jpg"
-                alt="Stylish woman in latest blush fashion illustration"
+                src="/images/blog-hero-editorial.jpg"
+                alt="Sunlit editorial writing desk with an open journal, pen, laptop, and coffee"
                 class="img-fluid rounded-4"
               />
             </div>
@@ -63,7 +63,7 @@
             <div>
               <h2 class="editorial-serif h3 fw-bold text-dark mb-1"><%= tr("home.featuredTitle", "Featured Posts") %></h2>
               <p class="small text-secondary mb-0">
-                <%= tr("home.featuredSubtitle", "Handpicked fashion perspectives and style highlights.") %>
+                <%= tr("home.featuredSubtitle", "Handpicked stories and community highlights.") %>
               </p>
             </div>
             <a href="/posts" class="btn btn-outline-brand-rose btn-sm rounded-pill px-3 fw-semibold">
@@ -73,7 +73,7 @@
 
           <div class="row g-4">
             <% if (fPosts.length > 0) { %>
-              <% fPosts.forEach((post) => { %>
+              <% fPosts.slice(0, 3).forEach((post) => { %>
                 <div class="col-md-4">
                   <article class="bg-white rounded-4 shadow-sm h-100 d-flex flex-column" data-post-card="<%= post.id %>">
                     <a href="/posts/<%= post.id %>" class="d-block">
@@ -104,7 +104,7 @@
                           </a>
                         </h3>
                         <p class="small text-secondary mb-3 post-card-excerpt">
-                          <%= post.content %>
+                          <a href="/posts/<%= post.id %>" class="text-secondary text-decoration-none"><%= post.content %></a>
                         </p>
                       </div>
 
@@ -128,7 +128,7 @@
                         <time class="text-secondary d-block mb-1" style="font-size: 0.75rem;" datetime="<%= post.createdAt.toISOString() %>">
                           <%= post.createdAt.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %>
                         </time>
-                        <%- include('partials/postFooterActions', { post, showReadStory: true }) %>
+                        <%- include('partials/postFooterActions', { post, showReadStory: false, showEditButton: false, showDeleteButton: false }) %>
                       </div>
                     </div>
                   </article>
@@ -197,7 +197,7 @@
             <div class="bg-white rounded-4 p-5 text-center shadow-sm">
               <h3 class="editorial-serif h4 fw-bold text-dark mb-2"><%= tr("home.noRecentTitle", "No recent posts yet") %></h3>
               <p class="small text-secondary mb-4">
-                <%= tr("home.noRecentSubtitle", "Sign in and publish the first fashion post to see it appear here.") %>
+                <%= tr("home.noRecentSubtitle", "Sign in and publish the first post to see it appear here.") %>
               </p>
               <a href="/posts/new" class="btn btn-brand-rose btn-sm rounded-pill px-4 py-2 fw-semibold">
                 <%= tr("home.createFirstPost", "Create First Post") %>
@@ -250,13 +250,15 @@
                         </a>
                       </h3>
 
-                      <% if (post.subtitle) { %>
-                        <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
-                      <% } %>
+                      <a href="/posts/<%= post.id %>" class="text-decoration-none d-block">
+                        <% if (post.subtitle) { %>
+                          <p class="small text-dark opacity-75 mb-2"><%= post.subtitle %></p>
+                        <% } %>
 
-                      <p class="small text-secondary mb-3" style="line-height: 1.6; white-space: pre-line;">
-                        <%= post.content %>
-                      </p>
+                        <p class="small text-secondary mb-3" style="line-height: 1.6; white-space: pre-line;">
+                          <%= post.content %>
+                        </p>
+                      </a>
                     </div>
 
                     <div>
@@ -269,7 +271,7 @@
                           <i class="bi bi-clock me-1"></i><%= post.readTime || 2 %> <%= tr("post.minRead", "min read") %>
                         </span>
                       </div>
-                      <%- include('partials/postFooterActions', { post, showReadStory: true }) %>
+                      <%- include('partials/postFooterActions', { post, showReadStory: false, showEditButton: false, showDeleteButton: false }) %>
                     </div>
                   </article>
                 </div>

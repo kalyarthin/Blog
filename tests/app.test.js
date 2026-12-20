@@ -81,6 +81,11 @@ test("Security headers (CSP) and CSRF meta tag are present on home page", async 
   assert.ok(html.includes('<meta property="og:description"'), "Home page should render og:description");
   assert.ok(html.includes('<meta property="og:image"'), "Home page should render og:image");
   assert.ok(html.includes('<meta property="og:url"'), "Home page should render og:url");
+  assert.ok(html.includes('<meta name="public-base-url"'), "Home page should render public-base-url meta tag");
+  assert.ok(!/Read Post\s*</.test(html), "Home page must not render Read Post buttons on cards");
+  assert.ok(!html.includes("data-hide-post-btn"), "Non-owners must not see Delete button in ... menu");
+  assert.ok(!html.includes("data-confirm-delete"), "Home page must not render Delete button in ... menu");
+  assert.ok(!html.includes("/posts/edit/"), "Home page must not render Edit buttons");
 });
 
 test("Open Graph URL and image helpers resolve production base URLs and verify public images", async () => {
@@ -119,7 +124,7 @@ test("Open Graph URL and image helpers resolve production base URLs and verify p
   }
 
   // Verify the resolved default og:image path is served publicly with 200 OK
-  const imgRes = await fetch(`${BASE}/images/fashion-hero.jpg`);
+  const imgRes = await fetch(`${BASE}/images/blog-hero-editorial.jpg`);
   assert.equal(imgRes.status, 200);
   const luxuryImgRes = await fetch(`${BASE}/images/featured-luxury.jpg`);
   assert.equal(luxuryImgRes.status, 200);
@@ -334,7 +339,46 @@ test("Post Studio create, XSS sanitization, rich render, edit hydration, and del
   assert.ok(!showHtml.includes('alert("xss")'), "XSS script payload must be stripped");
   assert.ok(showHtml.includes(`<meta property="og:title" content="${uniqueTitle}"`), "og:title present");
   assert.ok(showHtml.includes(`<meta property="og:description" content="Elementor-style rich editorial test"`), "og:description present");
-  assert.match(showHtml, /<meta property="og:image" content="http:\/\/localhost:\d+\/images\/featured-luxury\.jpg"/, "og:image fallback present");
+  assert.match(showHtml, /<meta property="og:image" content="https?:\/\/[^"]+\/images\/featured-luxury\.jpg"/, "og:image fallback present");
+  assert.ok(showHtml.includes(`/posts/edit/${createdId}`), "Owner sees Edit button on post detail page");
+  assert.equal(showHtml.split(`/posts/edit/${createdId}`).length - 1, 1, "Edit button appears only once (not duplicated in More Options)");
+  assert.ok(showHtml.includes(`/posts/delete/${createdId}`), "Owner sees Delete button on post detail page");
+  assert.ok(!profileHtml.includes(`/posts/edit/${createdId}`), "Owner profile list must not render Edit button");
+  assert.ok(!profileHtml.includes(`/posts/delete/${createdId}`), "Owner profile list must not render Delete button");
+
+  // 6b. Verify another user viewing a public post detail page does NOT see Edit or Delete buttons,
+  //     and CAN repost the post to their profile & wall
+  const postsListHtml = await (await fetch(`${BASE}/posts`, { headers: { Cookie: cookie } })).text();
+  assert.ok(!/Read Post\s*</.test(postsListHtml), "Posts list must not render Read Post buttons");
+  const otherPostMatch = postsListHtml.match(/href="\/posts\/(\d+)"/);
+  assert.ok(otherPostMatch, "Expected at least one public post on /posts");
+  const otherPostId = otherPostMatch[1];
+
+  const otherShowHtml = await (await fetch(`${BASE}/posts/${otherPostId}`, { headers: { Cookie: cookie } })).text();
+  assert.ok(!otherShowHtml.includes("/posts/edit/"), "Non-owner must not see Edit button on post detail page");
+  assert.ok(!otherShowHtml.includes("/posts/delete/"), "Non-owner must not see Delete button on post detail page");
+  assert.ok(otherShowHtml.includes(`action="/posts/${otherPostId}/repost"`), "Logged-in user sees Repost option on other user's post");
+  assert.equal(otherShowHtml.split(`action="/posts/${otherPostId}/repost"`).length - 1, 1, "Repost appears only once (in More Options)");
+
+  const repostRes = await fetch(`${BASE}/posts/${otherPostId}/repost`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+    body: new URLSearchParams({ _csrf: csrf, redirectTo: profileLocation }),
+    redirect: "manual",
+  });
+  assert.equal(repostRes.status, 302);
+  const afterRepostProfileHtml = await (await fetch(`${BASE}${profileLocation}`, { headers: { Cookie: cookie } })).text();
+  assert.ok(afterRepostProfileHtml.includes("Reposted from"), "Reposted story appears on user's profile");
+  assert.ok(afterRepostProfileHtml.includes('class="img-fluid rounded-3 w-100 post-full-img"'), "Reposted story preserves image on user's profile");
+  const repostIdMatch = afterRepostProfileHtml.match(/href="\/posts\/(\d+)"[^>]*>[\s\S]*?Reposted from/);
+  if (repostIdMatch) {
+    await fetch(`${BASE}/posts/delete/${repostIdMatch[1]}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+      body: new URLSearchParams({ _csrf: csrf, redirectTo: profileLocation }),
+      redirect: "manual",
+    });
+  }
 
   // 7. Verify /posts/edit/:id hydrates Edit Studio
   const editRes = await fetch(`${BASE}/posts/edit/${createdId}`, { headers: { Cookie: cookie } });
