@@ -104,7 +104,8 @@ test("buildAuthorizationUrl constructs valid Google and Facebook URLs", () => {
     assert.equal(fbUrl.origin + fbUrl.pathname, "https://www.facebook.com/v20.0/dialog/oauth");
     assert.equal(fbUrl.searchParams.get("client_id"), "fb-test-id");
     assert.equal(fbUrl.searchParams.get("state"), "state-456");
-    assert.equal(fbUrl.searchParams.get("scope"), "email public_profile");
+    assert.equal(fbUrl.searchParams.get("scope"), "email,public_profile");
+    assert.equal(fbUrl.searchParams.get("auth_type"), "rerequest");
   } finally {
     for (const [k, v] of Object.entries(prev)) {
       if (v === undefined) delete process.env[k];
@@ -203,6 +204,7 @@ test("findOrCreateOAuthUser creates passwordless user and links second provider"
 
     const uniqueEmail = "oauth-test-" + Date.now() + "@gmail.com";
     let createdUserId = null;
+    let fbFallbackUserId = null;
     try {
       const first = await findOrCreateOAuthUser({
         provider: "google",
@@ -234,9 +236,25 @@ test("findOrCreateOAuthUser creates passwordless user and links second provider"
       });
       assert.equal(accounts.length, 2);
       assert.deepEqual(accounts.map((a) => a.provider), ["facebook", "google"]);
+
+      const fbIdNoEmail = "fb-no-email-" + Date.now();
+      const fbFallback = await findOrCreateOAuthUser({
+        provider: "facebook",
+        providerAccountId: fbIdNoEmail,
+        email: "",
+        emailVerified: false,
+        name: "No Email User",
+        avatarUrl: null,
+      });
+      assert.equal(fbFallback.isNewUser, true);
+      assert.equal(fbFallback.user.email, \`facebook-\${fbIdNoEmail}@oauth.local\`);
+      fbFallbackUserId = fbFallback.user.id;
     } finally {
       if (createdUserId) {
         await prisma.user.delete({ where: { id: createdUserId } }).catch(() => {});
+      }
+      if (fbFallbackUserId) {
+        await prisma.user.delete({ where: { id: fbFallbackUserId } }).catch(() => {});
       }
       await closeDatabasePool();
     }

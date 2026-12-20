@@ -2,7 +2,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title><%= typeof pageTitle !== "undefined" && pageTitle ? pageTitle : (typeof title !== "undefined" && title ? `${title} · BLOG` : "BLOG") %></title>
+    <%
+      const rawDocTitle = typeof pageTitle !== "undefined" && pageTitle ? pageTitle : (typeof title !== "undefined" && title ? `${title} · BLOG` : "BLOG");
+      const cleanDocTitle = typeof stripHtml === "function" ? stripHtml(rawDocTitle) : rawDocTitle;
+      const meta = typeof shareMeta === "object" && shareMeta ? shareMeta : {};
+      const ogTitle = meta.title || cleanDocTitle || "BLOG";
+      const ogDescription = meta.description || "A calm editorial home for luxury edits, street style notes, and independent fashion voices.";
+      const ogImage = meta.image || (typeof defaultShareImage === "string" ? defaultShareImage : "");
+      const ogUrl = meta.url || (typeof currentAbsoluteUrl === "string" ? currentAbsoluteUrl : "");
+      const ogType = meta.type || "website";
+    %>
+    <title><%= cleanDocTitle %></title>
+    <meta name="description" content="<%= ogDescription %>" />
+    <% if (ogUrl) { %>
+      <link rel="canonical" href="<%= ogUrl %>" />
+      <meta property="og:url" content="<%= ogUrl %>" />
+    <% } %>
+    <meta property="og:type" content="<%= ogType %>" />
+    <meta property="og:site_name" content="BLOG" />
+    <meta property="og:title" content="<%= ogTitle %>" />
+    <meta property="og:description" content="<%= ogDescription %>" />
+    <% if (ogImage) { %>
+      <meta property="og:image" content="<%= ogImage %>" />
+    <% } %>
+    <meta name="twitter:card" content="<%= ogImage ? 'summary_large_image' : 'summary' %>" />
+    <meta name="twitter:title" content="<%= ogTitle %>" />
+    <meta name="twitter:description" content="<%= ogDescription %>" />
+    <% if (ogImage) { %>
+      <meta name="twitter:image" content="<%= ogImage %>" />
+    <% } %>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

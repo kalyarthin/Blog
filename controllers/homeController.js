@@ -1,9 +1,9 @@
 import {
   attachPostInteractionState,
-  FASHION_CATEGORIES,
   findFeaturedPosts,
   findRecentPosts,
 } from "../models/postModel.js";
+import { getAllCategoryNames } from "../models/categoryModel.js";
 
 const FEATURED_IMAGES = [
   "/images/featured-luxury.jpg",
@@ -50,9 +50,10 @@ const FEATURED_FALLBACK_CARDS = [
 export async function showHomePage(req, res) {
   const viewerId = req.session?.userId || null;
   try {
-    const [rawFeaturedPosts, rawRecentPosts] = await Promise.all([
+    const [rawFeaturedPosts, rawRecentPosts, fashionCategories] = await Promise.all([
       findFeaturedPosts(3),
       findRecentPosts(4),
+      getAllCategoryNames(),
     ]);
 
     // Single batched query for all 9 posts instead of 2 separate round-trips
@@ -70,7 +71,7 @@ export async function showHomePage(req, res) {
 
     return res.render("index", {
       title: "Home",
-      fashionCategories: FASHION_CATEGORIES,
+      fashionCategories,
       featuredPosts,
       featuredFallbacks: FEATURED_FALLBACK_CARDS,
       recentPosts,
@@ -80,7 +81,7 @@ export async function showHomePage(req, res) {
     console.error("Error loading home page:", error);
     return res.render("index", {
       title: "Home",
-      fashionCategories: FASHION_CATEGORIES,
+      fashionCategories: res.locals.fashionCategories || [],
       featuredPosts: [],
       featuredFallbacks: FEATURED_FALLBACK_CARDS,
       recentPosts: [],

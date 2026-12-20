@@ -1,6 +1,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { resolvePublicBaseUrl, resolvePublicImageUrl } from "../lib/urlHelper.js";
 
 const PORT = "3098";
 const ADMIN_PORT = "4098";
@@ -76,6 +77,52 @@ test("Security headers (CSP) and CSRF meta tag are present on home page", async 
   assert.equal(res.status, 200);
   assert.ok(res.headers.get("content-security-policy"), "CSP header should be set");
   assert.ok(extractCsrfToken(html).length >= 32, "CSRF token meta tag should be rendered");
+  assert.ok(html.includes('<meta property="og:title"'), "Home page should render og:title");
+  assert.ok(html.includes('<meta property="og:description"'), "Home page should render og:description");
+  assert.ok(html.includes('<meta property="og:image"'), "Home page should render og:image");
+  assert.ok(html.includes('<meta property="og:url"'), "Home page should render og:url");
+});
+
+test("Open Graph URL and image helpers resolve production base URLs and verify public images", async () => {
+  const prevAppUrl = process.env.APP_URL;
+  try {
+    process.env.APP_URL = "https://blog.example.com/";
+    assert.equal(resolvePublicBaseUrl(null), "https://blog.example.com");
+
+    delete process.env.APP_URL;
+    const proxiedReq = {
+      protocol: "http",
+      get: (h) => {
+        if (h === "x-forwarded-proto") return "https";
+        if (h === "x-forwarded-host") return "editorial.example.com";
+        if (h === "host") return "localhost:3000";
+        return "";
+      },
+    };
+    assert.equal(resolvePublicBaseUrl(proxiedReq), "https://editorial.example.com");
+
+    assert.equal(
+      resolvePublicImageUrl("/images/featured-luxury.jpg", "https://blog.example.com"),
+      "https://blog.example.com/images/featured-luxury.jpg",
+    );
+    assert.equal(
+      resolvePublicImageUrl("data:image/png;base64,AAA", "https://blog.example.com"),
+      "https://blog.example.com/images/featured-luxury.jpg",
+    );
+    assert.equal(
+      resolvePublicImageUrl("/images/does-not-exist.jpg", "https://blog.example.com"),
+      "https://blog.example.com/images/featured-luxury.jpg",
+    );
+  } finally {
+    if (prevAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = prevAppUrl;
+  }
+
+  // Verify the resolved default og:image path is served publicly with 200 OK
+  const imgRes = await fetch(`${BASE}/images/fashion-hero.jpg`);
+  assert.equal(imgRes.status, 200);
+  const luxuryImgRes = await fetch(`${BASE}/images/featured-luxury.jpg`);
+  assert.equal(luxuryImgRes.status, 200);
 });
 
 test("CSRF protection blocks POST without token", async () => {
@@ -278,13 +325,16 @@ test("Post Studio create, XSS sanitization, rich render, edit hydration, and del
   assert.ok(idMatch, "Created post should appear on author profile");
   const createdId = idMatch[1];
 
-  // 6. Verify /posts/:id renders sanitized rich HTML without <script>
+  // 6. Verify /posts/:id renders sanitized rich HTML without <script> and includes OpenGraph tags
   const showRes = await fetch(`${BASE}/posts/${createdId}`, { headers: { Cookie: cookie } });
   const showHtml = await showRes.text();
   assert.equal(showRes.status, 200);
   assert.ok(showHtml.includes('class="ed-dropcap"'), "Rich dropcap class preserved");
   assert.ok(showHtml.includes('class="ed-quote"'), "Rich quote class preserved");
   assert.ok(!showHtml.includes('alert("xss")'), "XSS script payload must be stripped");
+  assert.ok(showHtml.includes(`<meta property="og:title" content="${uniqueTitle}"`), "og:title present");
+  assert.ok(showHtml.includes(`<meta property="og:description" content="Elementor-style rich editorial test"`), "og:description present");
+  assert.match(showHtml, /<meta property="og:image" content="http:\/\/localhost:\d+\/images\/featured-luxury\.jpg"/, "og:image fallback present");
 
   // 7. Verify /posts/edit/:id hydrates Edit Studio
   const editRes = await fetch(`${BASE}/posts/edit/${createdId}`, { headers: { Cookie: cookie } });

@@ -127,6 +127,13 @@
                 </td>
                 <td class="text-end">
                   <div class="d-inline-flex align-items-center gap-2">
+                    <a
+                      href="<%= basePath %>/users/<%= member.id %>/history"
+                      class="adm-btn adm-btn-ghost text-decoration-none"
+                      title="View user history & logs"
+                    >
+                      <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History
+                    </a>
                     <form
                       action="<%= basePath %>/users/<%= member.id %>/role"
                       method="POST"

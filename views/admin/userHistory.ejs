@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+  <head>
+    <%- include('partials/adminHead') %>
+  </head>
+  <body class="adm-body">
+    <%
+      const basePath = typeof adminBasePath === "string" && adminBasePath ? adminBasePath : "/private-admin";
+      const filters = typeof adminFilters === "object" && adminFilters ? adminFilters : {};
+      const perPageOpts = Array.isArray(pageSizeOptions) ? pageSizeOptions : [5, 10, 20, 50];
+      const groups = Array.isArray(actionGroups) ? actionGroups : [];
+      const actions = Array.isArray(actionOptions) ? actionOptions : [];
+      const actionBadgeClass = (act) => {
+        if (!act) return "is-neutral";
+        if (act.includes("DELETE") || act.includes("FAILED")) return "is-danger";
+        if (act.startsWith("ADMIN_")) return "is-accent";
+        if (act.includes("CREATE") || act.includes("REGISTER")) return "is-success";
+        return "is-neutral";
+      };
+    %>
+    <%- include('partials/adminShellStart') %>
+
+    <!-- Member Profile Summary -->
+    <div class="adm-card p-4 mb-3">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <img
+            src="<%= member.avatarUrl || '/images/avatar-3.jpg' %>"
+            alt="<%= formatName(member.username) %>"
+            width="52"
+            height="52"
+            class="rounded-circle object-fit-cover flex-shrink-0"
+            onerror="this.src='/images/avatar-3.jpg'"
+          />
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <h2 class="h5 fw-bold mb-0"><%= formatName(member.username) %></h2>
+              <span class="adm-pill <%= member.role === 'ADMIN' ? 'is-accent' : 'is-neutral' %>"><%= member.role %></span>
+            </div>
+            <div class="adm-mono small mt-1" style="color: var(--adm-text-muted);">
+              <%= member.email %> · Joined <%= new Date(member.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) %>
+              <% if (member.lastLoginAt) { %>
+                · Last login <%= new Date(member.lastLoginAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) %>
+              <% } %>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="adm-pill is-neutral"><strong class="me-1"><%= member._count.posts %></strong> stories</span>
+          <span class="adm-pill is-neutral"><strong class="me-1"><%= member._count.comments %></strong> comments</span>
+          <span class="adm-pill is-neutral"><strong class="me-1"><%= member._count.postLikes %></strong> loves</span>
+          <span class="adm-pill is-neutral"><strong class="me-1"><%= member._count.followers %></strong> followers</span>
+          <a href="<%= basePath %>/users" class="adm-btn adm-btn-ghost ms-1">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>Back to Members
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter User History -->
+    <form action="<%= basePath %>/users/<%= member.id %>/history" method="GET" class="adm-card adm-filter-bar">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-5">
+          <label for="userHistorySearch" class="visually-hidden">Search user history</label>
+          <input
+            type="text"
+            id="userHistorySearch"
+            name="q"
+            value="<%= filters.q || '' %>"
+            class="adm-input"
+            placeholder="Search summary, action, IP..."
+          />
+        </div>
+        <div class="col-6 col-md-3">
+          <label for="userHistoryAction" class="visually-hidden">Filter by action</label>
+          <select id="userHistoryAction" name="action" class="adm-select">
+            <option value="">All Events</option>
+            <optgroup label="Groups">
+              <% groups.forEach((grp) => { %>
+                <option value="<%= grp %>" <%= filters.action === grp ? 'selected' : '' %>>Group: <%= grp %></option>
+              <% }) %>
+            </optgroup>
+            <optgroup label="Specific Actions">
+              <% actions.forEach((act) => { %>
+                <option value="<%= act %>" <%= filters.action === act ? 'selected' : '' %>><%= act %></option>
+              <% }) %>
+            </optgroup>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="userHistorySort" class="visually-hidden">Sort order</label>
+          <select id="userHistorySort" name="sort" class="adm-select">
+            <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest First</option>
+            <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Oldest First</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2 justify-content-md-end">
+          <button type="submit" class="adm-btn adm-btn-primary">Filter</button>
+          <a href="<%= basePath %>/users/<%= member.id %>/history" class="adm-btn adm-btn-ghost">Reset</a>
+        </div>
+      </div>
+    </form>
+
+    <% if (logs.length === 0) { %>
+      <div class="adm-card p-5 text-center">
+        <i class="bi bi-clock-history fs-2 d-block mb-2" style="color: var(--adm-text-muted);" aria-hidden="true"></i>
+        <p class="small mb-0" style="color: var(--adm-text-muted);">No history entries recorded for this member yet.</p>
+      </div>
+    <% } else { %>
+      <div class="adm-table-wrap">
+        <table class="adm-table">
+          <thead>
+            <tr>
+              <th scope="col">Timestamp</th>
+              <th scope="col">Action</th>
+              <th scope="col">Summary</th>
+              <th scope="col">Actor</th>
+              <th scope="col">IP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% logs.forEach((log) => { %>
+              <tr>
+                <td class="adm-mono text-nowrap" style="font-size: 0.76rem; color: var(--adm-text-muted);">
+                  <%= new Date(log.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) %>
+                </td>
+                <td>
+                  <span class="adm-pill <%= actionBadgeClass(log.action) %>"><%= log.action %></span>
+                </td>
+                <td>
+                  <div class="small"><%= log.summary %></div>
+                  <div class="adm-mono" style="font-size: 0.72rem; color: var(--adm-text-muted);">
+                    <%= log.entityType %><% if (log.entityId) { %> #<%= log.entityId %><% } %>
+                  </div>
+                </td>
+                <td class="small fw-medium">
+                  <%= log.actor ? formatName(log.actor.username) : (log.actorName || "System") %>
+                </td>
+                <td class="adm-mono text-nowrap" style="font-size: 0.75rem; color: var(--adm-text-muted);">
+                  <%= log.ipAddress || "—" %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <%- include('partials/pagination', { basePath: `${basePath}/users/${member.id}/history`, pagination, adminFilters: filters }) %>
+    <% } %>
+
+    <%- include('partials/adminShellEnd') %>
+  </body>
+</html>

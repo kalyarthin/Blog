@@ -48,6 +48,8 @@ model User {
   comments              Comment[]         @relation("CommentAuthor")
   commentReactions      CommentReaction[]
   oauthAccounts         OAuthAccount[]
+  activityLogsActed     ActivityLog[]     @relation("ActivityActor")
+  activityLogsTargeted  ActivityLog[]     @relation("ActivityTargetUser")
 
   @@index([role, isSeeded, lastLoginAt])
 }
@@ -195,4 +197,38 @@ model CommentReaction {
 
   @@unique([commentId, userId])
   @@index([commentId])
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
+model ActivityLog {
+  id           Int      @id @default(autoincrement())
+  actor        User?    @relation("ActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId      Int?
+  actorEmail   String?
+  actorName    String?
+  targetUser   User?    @relation("ActivityTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+  targetUserId Int?
+  action       String
+  entityType   String
+  entityId     Int?
+  summary      String
+  metadata     Json?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([targetUserId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@index([entityType, entityId])
 }

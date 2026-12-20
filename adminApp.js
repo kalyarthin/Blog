@@ -6,7 +6,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { pool } from "./lib/prisma.js";
 import { ADMIN_BASE_PATH, ADMIN_PORT, PUBLIC_APP_URL } from "./lib/adminConfig.js";
-import { FASHION_CATEGORIES } from "./models/postModel.js";
+import { getAllCategoryNames } from "./models/categoryModel.js";
 import { formatTitleCase } from "./models/userModel.js";
 import { csrfProtection } from "./middleware/csrfMiddleware.js";
 import {
@@ -84,7 +84,7 @@ export function createAdminApp() {
 
   adminApp.use(csrfProtection);
 
-  adminApp.use((req, res, next) => {
+  adminApp.use(async (req, res, next) => {
     res.locals.adminBasePath = ADMIN_BASE_PATH;
     res.locals.adminPort = ADMIN_PORT;
     res.locals.publicAppUrl = PUBLIC_APP_URL;
@@ -98,7 +98,7 @@ export function createAdminApp() {
     res.locals.error = req.session.authError || null;
     delete req.session.status;
     delete req.session.authError;
-    res.locals.fashionCategories = FASHION_CATEGORIES;
+    res.locals.fashionCategories = await getAllCategoryNames();
     res.locals.currentPath = req.path;
     res.locals.currentUrl = req.originalUrl;
     const activeLang = resolveLang(req);

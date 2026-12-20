@@ -18,6 +18,7 @@ import {
   formatTitleCase,
   recordUserLogin,
 } from "../models/userModel.js";
+import { extractRequestMeta, recordActivityLog } from "../models/activityLogModel.js";
 
 const GMAIL_REGEX = /^[^\s@]+@gmail\.com$/i;
 
@@ -119,6 +120,19 @@ async function completeUserSignIn(req, res, user, statusMessage) {
   } catch (err) {
     console.error("Failed to record user login timestamp:", err);
   }
+
+  const reqMeta = extractRequestMeta(req);
+  void recordActivityLog({
+    ...reqMeta,
+    actorId: user.id,
+    actorEmail: user.email,
+    actorName: formatTitleCase(user.username),
+    targetUserId: user.id,
+    action: "USER_LOGIN",
+    entityType: "AUTH",
+    entityId: user.id,
+    summary: `${formatTitleCase(user.username)} signed in.`,
+  });
 
   const preservedLang = req.session.lang;
   return req.session.regenerate((regenErr) => {
@@ -251,11 +265,24 @@ export async function register(req, res) {
     }
 
     const hashedPassword = await bcrypt.hash(validation.rawPassword, 10);
-    await createUser({
+    const newUser = await createUser({
       username: validation.cleanUsername,
       email: validation.cleanEmail,
       password: hashedPassword,
       avatarUrl: validation.cleanAvatarUrl,
+    });
+
+    const reqMeta = extractRequestMeta(req);
+    void recordActivityLog({
+      ...reqMeta,
+      actorId: newUser.id,
+      actorEmail: newUser.email,
+      actorName: formatTitleCase(newUser.username),
+      targetUserId: newUser.id,
+      action: "USER_REGISTER",
+      entityType: "USER",
+      entityId: newUser.id,
+      summary: `${formatTitleCase(newUser.username)} registered a new account.`,
     });
 
     req.session.status = "Account created successfully! Please sign in.";
@@ -396,6 +423,17 @@ export async function handleOAuthCallback(req, res) {
 }
 
 export function logout(req, res) {
+  const reqMeta = extractRequestMeta(req);
+  if (reqMeta.actorId) {
+    void recordActivityLog({
+      ...reqMeta,
+      targetUserId: reqMeta.actorId,
+      action: "USER_LOGOUT",
+      entityType: "AUTH",
+      entityId: reqMeta.actorId,
+      summary: `${reqMeta.actorName || "User"} signed out.`,
+    });
+  }
   req.session.destroy(() => {
     res.clearCookie("connect.sid");
     res.redirect("/");
