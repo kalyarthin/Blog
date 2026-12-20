@@ -589,8 +589,7 @@ export async function createCategory(req, res) {
     const result = await createCategoryAsAdmin(name);
     if (!result.ok) {
       req.session.authError = result.message || "Unable to create category.";
-      const statusCode = result.reason === "DUPLICATE" ? 409 : 400;
-      return res.status(statusCode).redirect(redirectUrl);
+      return req.session.save(() => res.redirect(redirectUrl));
     }
 
     req.session.status = `Created category "${result.category.name}".`;
@@ -624,9 +623,7 @@ export async function updateCategory(req, res) {
     const result = await updateCategoryAsAdmin(categoryId, name);
     if (!result.ok) {
       req.session.authError = result.message || "Unable to update category.";
-      const statusCode =
-        result.reason === "NOT_FOUND" ? 404 : result.reason === "DUPLICATE" ? 409 : 400;
-      return res.status(statusCode).redirect(redirectUrl);
+      return req.session.save(() => res.redirect(redirectUrl));
     }
 
     const cascadedNote =
@@ -667,8 +664,7 @@ export async function removeCategory(req, res) {
     const result = await deleteCategoryAsAdmin(categoryId);
     if (!result.ok) {
       req.session.authError = result.message || "Unable to delete category.";
-      const statusCode = result.reason === "NOT_FOUND" ? 404 : 400;
-      return res.status(statusCode).redirect(redirectUrl);
+      return req.session.save(() => res.redirect(redirectUrl));
     }
 
     req.session.status = `Deleted category "${result.deletedCategory.name}".`;
