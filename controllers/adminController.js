@@ -262,7 +262,7 @@ export async function changeUserRole(req, res) {
       ? `${result.user.username} is already ${result.user.role}.`
       : `Updated ${result.user.username}'s role to ${result.user.role}.`;
     if (!result.unchanged) {
-      void recordActivityLog({
+      await recordActivityLog({
         ...extractRequestMeta(req),
         targetUserId,
         action: "ADMIN_USER_ROLE",
@@ -307,7 +307,7 @@ export async function removeUser(req, res) {
     }
 
     req.session.status = `Deleted user "${result.deletedUser.username}" and their content.`;
-    void recordActivityLog({
+    await recordActivityLog({
       ...extractRequestMeta(req),
       action: "ADMIN_USER_DELETE",
       entityType: "USER",
